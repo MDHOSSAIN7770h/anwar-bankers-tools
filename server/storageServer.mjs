@@ -665,12 +665,124 @@ const server = http.createServer(async (req, res) => {
       };
 
       const callPollinationsFree = async () => {
-        const content = await callOpenAiCompatible(
-          'https://text.pollinations.ai/openai',
-          '',
-          'openai-fast'
-        );
-        return { content, usedModel: 'Pollinations Free Public AI' };
+        const pollModels = ['openai-fast', 'openai', 'deepseek-reasoning', 'mistral', 'searchgpt'];
+        let lastErr = null;
+        for (const pm of pollModels) {
+          try {
+            const content = await callOpenAiCompatible(
+              'https://text.pollinations.ai/openai',
+              '',
+              pm
+            );
+            return { content, usedModel: `Pollinations Free (${pm})` };
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        throw lastErr || new Error('Pollinations models busy');
+      };
+
+      const runFailoverCascade = async (primaryErrMsg = null) => {
+        const candidates = [];
+        if (keys.gemini) {
+          candidates.push(async () => ({
+            content: await callGeminiFree(keys.gemini, 'gemini-2.5-flash'),
+            provider: 'gemini',
+            model: 'Gemini 2.5 Flash (Free)',
+          }));
+          candidates.push(async () => ({
+            content: await callGeminiFree(keys.gemini, 'gemini-2.0-flash'),
+            provider: 'gemini',
+            model: 'Gemini 2.0 Flash (Free)',
+          }));
+        }
+        if (keys.openrouter) {
+          for (const [mId, lbl] of [
+            ['deepseek/deepseek-r1:free', 'DeepSeek R1 (OpenRouter Free)'],
+            ['deepseek/deepseek-chat-v3-0324:free', 'DeepSeek V3 (OpenRouter Free)'],
+            ['moonshotai/kimi-k2:free', 'Kimi K2 / Kimi 3 (OpenRouter Free)'],
+            ['qwen/qwen3-235b-a22b:free', 'Qwen 3 235B (OpenRouter Free)'],
+            ['meta-llama/llama-4-maverick:free', 'Llama 4 Maverick (OpenRouter Free)'],
+            ['google/gemma-3-27b-it:free', 'Gemma 3 27B (OpenRouter Free)'],
+            ['mistralai/mistral-small-3.1-24b-instruct:free', 'Mistral Small 3.1 (OpenRouter Free)'],
+          ]) {
+            candidates.push(async () => ({
+              content: await callOpenAiCompatible(
+                'https://openrouter.ai/api/v1/chat/completions',
+                keys.openrouter,
+                mId,
+                { 'HTTP-Referer': 'https://mdhossain7770h.github.io/anwar-bankers-tools/', 'X-Title': 'ANWAR AI Portal' }
+              ),
+              provider: 'openrouter',
+              model: lbl,
+            }));
+          }
+        }
+        if (keys.groq) {
+          for (const [mId, lbl] of [
+            ['moonshotai/kimi-k2-instruct', 'Kimi K2 / Kimi 3 (Groq Free)'],
+            ['deepseek-r1-distill-llama-70b', 'DeepSeek R1 70B (Groq Free)'],
+            ['llama-3.3-70b-versatile', 'Llama 3.3 70B (Groq Free)'],
+          ]) {
+            candidates.push(async () => ({
+              content: await callOpenAiCompatible('https://api.groq.com/openai/v1/chat/completions', keys.groq, mId),
+              provider: 'groq',
+              model: lbl,
+            }));
+          }
+        }
+        if (keys.deepseek) {
+          candidates.push(async () => ({
+            content: await callOpenAiCompatible('https://api.deepseek.com/chat/completions', keys.deepseek, 'deepseek-chat'),
+            provider: 'deepseek',
+            model: 'DeepSeek Direct (deepseek-chat)',
+          }));
+        }
+        if (keys.moonshot) {
+          candidates.push(async () => ({
+            content: await callOpenAiCompatible('https://api.moonshot.ai/v1/chat/completions', keys.moonshot, 'kimi-k2-0711-preview'),
+            provider: 'moonshot',
+            model: 'Kimi 3 / Moonshot Direct',
+          }));
+        }
+        if (keys.huggingface) {
+          candidates.push(async () => ({
+            content: await callOpenAiCompatible('https://router.huggingface.co/v1/chat/completions', keys.huggingface, 'Qwen/Qwen2.5-72B-Instruct'),
+            provider: 'huggingface',
+            model: 'Qwen 2.5 72B (HF Free)',
+          }));
+        }
+        if (keys.github) {
+          candidates.push(async () => ({
+            content: await callOpenAiCompatible('https://models.inference.ai.azure.com/chat/completions', keys.github, 'gpt-4o-mini'),
+            provider: 'github',
+            model: 'GPT-4o-mini (GitHub Free)',
+          }));
+        }
+        candidates.push(async () => {
+          const o = await callOllamaLocal('auto');
+          return { content: o.content, provider: 'ollama', model: o.usedModel };
+        });
+        candidates.push(async () => {
+          const p = await callPollinationsFree();
+          return { content: p.content, provider: 'pollinations', model: p.usedModel };
+        });
+
+        let lastErr = null;
+        for (const fn of candidates) {
+          try {
+            const out = await fn();
+            return {
+              ...out,
+              fallbackNote: primaryErrMsg
+                ? `Active model (${modelId || provider}) finished/limit reached (${primaryErrMsg}); auto-switched to ${out.model}.`
+                : null,
+            };
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        throw lastErr || new Error('All free AI providers exhausted');
       };
 
       try {
@@ -728,55 +840,16 @@ const server = http.createServer(async (req, res) => {
             modelId || 'Qwen/Qwen2.5-72B-Instruct'
           );
         } else {
-          // AUTO-FREE ZERO-KEY FAILOVER CHAIN:
-          // 1) If user has Gemini/OpenRouter/Groq key, try that first
-          // 2) Try Local Ollama (100% free & private on user's PC!)
-          // 3) Try Pollinations Free Public Cloud AI (zero key!)
-          const needsKeyNote =
+          // AUTO-FREE ZERO-LIMIT FAILOVER CHAIN
+          const out = await runFailoverCascade(
             provider !== 'auto-free'
-              ? `No free API key entered for ${provider} yet — seamlessly routed via zero-key free AI server.`
-              : null;
-
-          try {
-            if (keys.gemini) {
-              rawContent = await callGeminiFree(keys.gemini, 'gemini-2.0-flash');
-              usedProvider = 'gemini';
-              usedModel = 'Gemini 2.0 Flash (Free)';
-            } else if (keys.openrouter) {
-              rawContent = await callOpenAiCompatible(
-                'https://openrouter.ai/api/v1/chat/completions',
-                keys.openrouter,
-                'deepseek/deepseek-r1:free',
-                { 'HTTP-Referer': 'http://localhost:5173', 'X-Title': 'AegisDesk AI Pro' }
-              );
-              usedProvider = 'openrouter';
-              usedModel = 'DeepSeek R1 (OpenRouter Free)';
-            } else if (keys.groq) {
-              rawContent = await callOpenAiCompatible(
-                'https://api.groq.com/openai/v1/chat/completions',
-                keys.groq,
-                'llama-3.3-70b-versatile'
-              );
-              usedProvider = 'groq';
-              usedModel = 'Llama 3.3 70B (Groq Free)';
-            } else {
-              throw new Error('No cloud key — proceed to zero-key servers');
-            }
-          } catch {
-            try {
-              const out = await callPollinationsFree();
-              rawContent = out.content;
-              usedProvider = 'pollinations';
-              usedModel = out.usedModel;
-              fallbackNote = needsKeyNote;
-            } catch {
-              const out = await callOllamaLocal('auto');
-              rawContent = out.content;
-              usedProvider = 'ollama';
-              usedModel = out.usedModel;
-              fallbackNote = needsKeyNote;
-            }
-          }
+              ? `No key entered for ${provider} — seamlessly routed via available free AI.`
+              : null
+          );
+          rawContent = out.content;
+          usedProvider = out.provider;
+          usedModel = out.model;
+          fallbackNote = out.fallbackNote;
         }
 
         const bilingual = extractBilingual(rawContent);
@@ -792,15 +865,15 @@ const server = http.createServer(async (req, res) => {
           webReferences: chatWebResult.references,
         });
       } catch (aiErr) {
-        // Secondary failover: if explicit provider failed (e.g. quota), try Local Ollama -> Pollinations
+        // Secondary failover: active AI finished limit/error -> next free AI takes over automatically
         try {
-          const out = await callOllamaLocal('auto');
+          const out = await runFailoverCascade(aiErr instanceof Error ? aiErr.message : String(aiErr));
           const bilingual = extractBilingual(out.content);
           return sendJson(res, 200, {
             ok: true,
-            provider: 'ollama',
-            model: out.usedModel,
-            fallbackNote: `Primary model (${modelId}) unavailable (${aiErr.message}); auto-switched to free local ${out.usedModel}.`,
+            provider: out.provider,
+            model: out.model,
+            fallbackNote: out.fallbackNote,
             en: bilingual.en,
             bn: bilingual.bn,
             webSearched: chatWebResult.searched,

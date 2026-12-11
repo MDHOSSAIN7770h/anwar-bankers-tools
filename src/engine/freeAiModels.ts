@@ -273,12 +273,243 @@ export async function discoverFreeAiServers(): Promise<FreeAiServerDiscovery> {
       pollinationsAvailable: Boolean(data.pollinationsAvailable),
     };
   } catch {
+    // GitHub Pages / Direct browser discovery: check local Ollama directly
+    let ollamaOnline = false;
+    let ollamaModels: OllamaModelInfo[] = [];
+    try {
+      const oRes = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(1800) });
+      if (oRes.ok) {
+        const oData = await oRes.json();
+        ollamaOnline = true;
+        ollamaModels = Array.isArray(oData.models)
+          ? oData.models.map((m: { name?: string; size?: number; details?: { parameter_size?: string } }) => ({
+              name: m.name || 'local-model',
+              size: m.size || 0,
+              parameterSize: m.details?.parameter_size || '',
+            }))
+          : [];
+      }
+    } catch {
+      // Ollama not reachable from browser
+    }
     return {
-      ollamaOnline: false,
-      ollamaModels: [],
-      pollinationsAvailable: false,
+      ollamaOnline,
+      ollamaModels,
+      pollinationsAvailable: true,
     };
   }
+}
+
+function splitBilingualResponse(raw: string): { en: string; bn: string } {
+  const txt = String(raw || '').trim();
+  const bnMatch = txt.match(/(?:\n|\r|^)(?:BN|বাংলা)[:\s-]+([\s\S]+)/i);
+  const enMatch = txt.match(/EN[:\s-]+([\s\S]*?)(?=(?:\n|\r)(?:BN|বাংলা)[:\s-]|$)/i);
+  if (enMatch && bnMatch) {
+    return { en: enMatch[1].trim(), bn: bnMatch[1].trim() };
+  }
+  return { en: txt, bn: txt };
+}
+
+async function callBrowserOpenAi(
+  endpoint: string,
+  apiKey: string,
+  model: string,
+  prompt: string,
+  systemPrompt: string,
+  extraHeaders: Record<string, string> = {}
+): Promise<string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...extraHeaders,
+  };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    signal: AbortSignal.timeout(22000),
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.4,
+    }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (!content) throw new Error('Empty response');
+  return content;
+}
+
+async function runBrowserUnlimitedAiCascade(params: {
+  selectedModel: FreeAiModelOption;
+  prompt: string;
+  systemPrompt?: string;
+  keys: FreeAiApiKeys;
+  imageBase64?: string;
+  imageMimeType?: string;
+}): Promise<{
+  ok: boolean;
+  en?: string;
+  bn?: string;
+  provider?: string;
+  model?: string;
+  fallbackNote?: string | null;
+  error?: string;
+}> {
+  const sys =
+    params.systemPrompt ||
+    'You are ANWAR AI, a helpful bilingual (English and Bangla) banking & AI automation assistant.';
+  const { keys } = params;
+
+  type CandidateFn = () => Promise<{ content: string; provider: string; model: string }>;
+  const chain: CandidateFn[] = [];
+
+  const pushGemini = (mId: string, lbl: string) => {
+    if (!keys.gemini) return;
+    chain.push(async () => {
+      const parts: Array<Record<string, unknown>> = [{ text: `${sys}\n\nRequest: ${params.prompt}` }];
+      if (params.imageBase64) {
+        parts.push({ inlineData: { mimeType: params.imageMimeType || 'image/jpeg', data: params.imageBase64 } });
+      }
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mId)}:generateContent?key=${encodeURIComponent(keys.gemini)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(22000),
+          body: JSON.stringify({ contents: [{ parts }] }),
+        }
+      );
+      if (!r.ok) throw new Error(`Gemini HTTP ${r.status}`);
+      const d = await r.json();
+      const txt = d?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!txt) throw new Error('Empty Gemini reply');
+      return { content: txt, provider: 'gemini', model: lbl };
+    });
+  };
+
+  const pushOpenRouter = (mId: string, lbl: string) => {
+    if (!keys.openrouter) return;
+    chain.push(async () => ({
+      content: await callBrowserOpenAi(
+        'https://openrouter.ai/api/v1/chat/completions',
+        keys.openrouter,
+        mId,
+        params.prompt,
+        sys,
+        { 'HTTP-Referer': window.location.origin, 'X-Title': 'ANWAR AI Portal' }
+      ),
+      provider: 'openrouter',
+      model: lbl,
+    }));
+  };
+
+  const pushGroq = (mId: string, lbl: string) => {
+    if (!keys.groq) return;
+    chain.push(async () => ({
+      content: await callBrowserOpenAi(
+        'https://api.groq.com/openai/v1/chat/completions',
+        keys.groq,
+        mId,
+        params.prompt,
+        sys
+      ),
+      provider: 'groq',
+      model: lbl,
+    }));
+  };
+
+  // Respect explicit selection first, then auto-takeover through EVERY remaining free AI!
+  if (params.selectedModel.provider === 'gemini') pushGemini(params.selectedModel.modelId, params.selectedModel.label);
+  if (params.selectedModel.provider === 'openrouter') pushOpenRouter(params.selectedModel.modelId, params.selectedModel.label);
+  if (params.selectedModel.provider === 'groq') pushGroq(params.selectedModel.modelId, params.selectedModel.label);
+  if (params.selectedModel.provider === 'deepseek' && keys.deepseek) {
+    chain.push(async () => ({
+      content: await callBrowserOpenAi('https://api.deepseek.com/chat/completions', keys.deepseek, params.selectedModel.modelId, params.prompt, sys),
+      provider: 'deepseek',
+      model: params.selectedModel.label,
+    }));
+  }
+  if (params.selectedModel.provider === 'moonshot' && keys.moonshot) {
+    chain.push(async () => ({
+      content: await callBrowserOpenAi('https://api.moonshot.ai/v1/chat/completions', keys.moonshot, params.selectedModel.modelId, params.prompt, sys),
+      provider: 'moonshot',
+      model: params.selectedModel.label,
+    }));
+  }
+
+  // Full unlimited failover chain (Gemini -> DeepSeek -> Kimi 3 -> Qwen 3 -> Llama 4 -> Groq -> Direct -> Local Ollama -> Pollinations Cloud)
+  pushGemini('gemini-2.5-flash', 'Gemini 2.5 Flash (Free)');
+  pushGemini('gemini-2.0-flash', 'Gemini 2.0 Flash (Free)');
+  pushOpenRouter('deepseek/deepseek-r1:free', 'DeepSeek R1 (OpenRouter Free)');
+  pushOpenRouter('deepseek/deepseek-chat-v3-0324:free', 'DeepSeek V3 (OpenRouter Free)');
+  pushOpenRouter('moonshotai/kimi-k2:free', 'Kimi K2 / Kimi 3 (OpenRouter Free)');
+  pushOpenRouter('qwen/qwen3-235b-a22b:free', 'Qwen 3 235B (OpenRouter Free)');
+  pushOpenRouter('meta-llama/llama-4-maverick:free', 'Llama 4 Maverick (OpenRouter Free)');
+  pushOpenRouter('google/gemma-3-27b-it:free', 'Gemma 3 27B (OpenRouter Free)');
+  pushGroq('moonshotai/kimi-k2-instruct', 'Kimi K2 / Kimi 3 (Groq Free)');
+  pushGroq('deepseek-r1-distill-llama-70b', 'DeepSeek R1 70B (Groq Free)');
+  pushGroq('llama-3.3-70b-versatile', 'Llama 3.3 70B (Groq Free)');
+
+  // Local Ollama on PC
+  chain.push(async () => {
+    const tRes = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(2000) });
+    if (!tRes.ok) throw new Error('Ollama offline');
+    const tData = await tRes.json();
+    const modelName = tData?.models?.[0]?.name;
+    if (!modelName) throw new Error('No Ollama model');
+    const cRes = await fetch('http://127.0.0.1:11434/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(25000),
+      body: JSON.stringify({
+        model: modelName,
+        stream: false,
+        messages: [{ role: 'system', content: sys }, { role: 'user', content: params.prompt }],
+      }),
+    });
+    if (!cRes.ok) throw new Error(`Ollama ${cRes.status}`);
+    const cData = await cRes.json();
+    const content = cData?.message?.content;
+    if (!content) throw new Error('Empty Ollama');
+    return { content, provider: 'ollama', model: `Ollama (${modelName})` };
+  });
+
+  // Zero-Key Pollinations Multi-Model Fallback
+  for (const pm of ['openai-fast', 'openai', 'deepseek-reasoning', 'mistral']) {
+    chain.push(async () => ({
+      content: await callBrowserOpenAi('https://text.pollinations.ai/openai', '', pm, params.prompt, sys),
+      provider: 'pollinations',
+      model: `Pollinations Free (${pm})`,
+    }));
+  }
+
+  let attempts = 0;
+  let lastErr = '';
+  for (const runCandidate of chain) {
+    attempts++;
+    try {
+      const out = await runCandidate();
+      const split = splitBilingualResponse(out.content);
+      return {
+        ok: true,
+        en: split.en,
+        bn: split.bn,
+        provider: out.provider,
+        model: out.model,
+        fallbackNote:
+          attempts > 1 && params.selectedModel.provider !== 'auto-free'
+            ? `Primary AI unavailable or limit reached — auto-switched seamlessly to ${out.model}.`
+            : null,
+      };
+    } catch (e) {
+      lastErr = e instanceof Error ? e.message : String(e);
+    }
+  }
+  return { ok: false, error: lastErr || 'All cloud AI models offline — using built-in banking engine.' };
 }
 
 export async function queryFreeAiServer(params: {
@@ -314,9 +545,13 @@ export async function queryFreeAiServer(params: {
         imageMimeType: params.imageMimeType,
       }),
     });
-    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
-    return await res.json();
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    if (res.ok) {
+      const json = await res.json();
+      if (json.ok) return json;
+    }
+  } catch {
+    // Fall through to direct browser multi-AI cascade (GitHub Pages / Static / Mobile)
   }
+
+  return runBrowserUnlimitedAiCascade(params);
 }

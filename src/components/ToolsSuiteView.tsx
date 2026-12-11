@@ -590,6 +590,7 @@ export function ToolsSuiteView({
         return;
       }
       const img = new Image();
+      img.crossOrigin = 'anonymous';
       img.onload = () => {
         const w = img.naturalWidth || 1024;
         const h = img.naturalHeight || 1024;
@@ -677,6 +678,7 @@ export function ToolsSuiteView({
           ...dims,
         }),
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.ok && data.dataUrl) {
         setRawGeneratedImageUrl(data.dataUrl);
@@ -708,23 +710,107 @@ export function ToolsSuiteView({
           savedDrivePath: data.savedPath,
         });
         onNotify(`Real AI picture created via ${data.source} & saved to Home Page + Drive E:\\!`);
-      } else {
-        if (data.enhancedPrompt) setEnhancedPromptUsed(data.enhancedPrompt);
-        setImageQuotaNotice(
-          data.error ||
-            'Public zero-key AI GPU servers are momentarily busy. Click "Open in Gemini" or "Open in PicLumen.com" below (prompt auto-copied!) or add a free Gemini/HuggingFace key.'
-        );
-        onNotify(data.error || 'Public AI GPU busy — use Gemini or PicLumen.com button below!');
+        return;
       }
+      throw new Error(data.error || 'Backend image GPU unavailable');
     } catch {
-      onNotify('Unable to reach Picture Studio backend');
+      // Client-side Multi-AI Failover Picture Chain (GitHub Pages / Mobile / Direct Browser)
+      const enrichedPrompt = `${prompt}, ${imageStyle}, crisp high resolution, ultra detailed`;
+      setEnhancedPromptUsed(enrichedPrompt);
+
+      const loadImageAsDataUrl = (imgUrl: string): Promise<string> =>
+        new Promise((resolve, reject) => {
+          const im = new Image();
+          im.crossOrigin = 'anonymous';
+          const timer = setTimeout(() => reject(new Error('timeout')), 14000);
+          im.onload = () => {
+            clearTimeout(timer);
+            try {
+              const cv = document.createElement('canvas');
+              cv.width = im.naturalWidth || dims.width;
+              cv.height = im.naturalHeight || dims.height;
+              const cx = cv.getContext('2d');
+              if (cx) {
+                cx.drawImage(im, 0, 0, cv.width, cv.height);
+                resolve(cv.toDataURL('image/jpeg', 0.92));
+                return;
+              }
+            } catch {
+              // CORS canvas tainted fallback -> return direct image URL cleanly
+            }
+            resolve(imgUrl);
+          };
+          im.onerror = () => {
+            clearTimeout(timer);
+            reject(new Error('load failed'));
+          };
+          im.src = imgUrl;
+        });
+
+      const pollEngines = ['flux', 'turbo', 'flux-realism'];
+      let finalUrl = '';
+      let usedEngine = '';
+      for (const mName of pollEngines) {
+        try {
+          const seed = Math.floor(Math.random() * 999999);
+          const candidateUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
+            enrichedPrompt
+          )}?model=${encodeURIComponent(mName)}&width=${dims.width}&height=${dims.height}&nologo=true&seed=${seed}`;
+          finalUrl = await loadImageAsDataUrl(candidateUrl);
+          usedEngine = `Pollinations AI (${mName.toUpperCase()})`;
+          break;
+        } catch {
+          // try next image engine seamlessly
+        }
+      }
+
+      if (!finalUrl) {
+        // Offline / throttled fallback: generate sleek Canvas Visual Card with prompt
+        const cv = document.createElement('canvas');
+        cv.width = dims.width;
+        cv.height = dims.height;
+        const ctx = cv.getContext('2d');
+        if (ctx) {
+          const grad = ctx.createLinearGradient(0, 0, cv.width, cv.height);
+          grad.addColorStop(0, '#0f172a');
+          grad.addColorStop(0.5, '#1e3a8a');
+          grad.addColorStop(1, '#c2410c');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `800 ${Math.round(cv.width * 0.04)}px "Segoe UI", sans-serif`;
+          ctx.fillText('ANWAR AI VISUAL STUDIO', Math.round(cv.width * 0.06), Math.round(cv.height * 0.16));
+          ctx.fillStyle = '#fde68a';
+          ctx.font = `700 ${Math.round(cv.width * 0.032)}px "Segoe UI", "Hind Siliguri", sans-serif`;
+          ctx.fillText(prompt.slice(0, 60), Math.round(cv.width * 0.06), Math.round(cv.height * 0.48), Math.round(cv.width * 0.88));
+          finalUrl = cv.toDataURL('image/png');
+          usedEngine = 'Visual Card Fallback (Click External AI links below for Photorealistic GPU)';
+        }
+      }
+
+      if (finalUrl) {
+        setRawGeneratedImageUrl(finalUrl);
+        setGeneratedImageUrl(finalUrl);
+        setImageSourceLabel(usedEngine);
+        onRecordCompletedTask({
+          sourceLabel: `Tool #${meta.number}: ${meta.labelEn}`,
+          sourceType: 'media',
+          title: `Generated Picture — ${prompt.slice(0, 60)}`,
+          aiModel: usedEngine,
+          instruction: prompt,
+          imageDataUrl: finalUrl,
+        });
+        onNotify(`✅ Picture ready via ${usedEngine}!`);
+      } else {
+        setImageQuotaNotice('Public GPU busy — click Gemini or PicLumen below (prompt auto-copied!).');
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  // Helper: Auto-copy user's exact prompt & open Gemini or PicLumen.com in 1 click!
-  const handleLaunchExternalImageStudio = async (platform: 'gemini' | 'piclumen') => {
+  // Helper: Auto-copy user's exact prompt & open external AI studios in 1 click!
+  const handleLaunchExternalImageStudio = async (platform: 'gemini' | 'piclumen' | 'bing' | 'ideogram') => {
     const promptToCopy = (enhancedPromptUsed || keywords).trim();
     if (promptToCopy) {
       try {
@@ -736,12 +822,16 @@ export function ToolsSuiteView({
     const targetUrl =
       platform === 'gemini'
         ? 'https://gemini.google.com/app'
-        : 'https://www.piclumen.com/app/image-generator/create';
+        : platform === 'bing'
+          ? 'https://www.bing.com/images/create'
+          : platform === 'ideogram'
+            ? 'https://ideogram.ai/'
+            : 'https://www.piclumen.com/app/image-generator/create';
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
     onNotify(
       promptToCopy
-        ? `✅ Exact prompt copied! Press Ctrl+V in ${platform === 'gemini' ? 'Google Gemini' : 'PicLumen.com'} to generate immediately.`
-        : `Opened ${platform === 'gemini' ? 'Google Gemini' : 'PicLumen.com'} AI Image Studio!`
+        ? `✅ Exact prompt copied! Press Ctrl+V in ${platform.toUpperCase()} to generate immediately.`
+        : `Opened ${platform.toUpperCase()} AI Studio!`
     );
   };
 
@@ -838,10 +928,31 @@ export function ToolsSuiteView({
         setAudioStatusBanner({ type: 'error', message: `⚠️ ${errMsg}` });
         onNotify(errMsg);
       }
-    } catch (err) {
-      const errMsg = `Audio studio error: ${err instanceof Error ? err.message : 'Unable to reach backend'}`;
-      setAudioStatusBanner({ type: 'error', message: `⚠️ ${errMsg}` });
-      onNotify(errMsg);
+    } catch {
+      // GitHub Pages / Static Browser SpeechSynthesis Fallback
+      const fbDialect: VoiceDialect =
+        audioDialect === 'auto'
+          ? /[\u0980-\u09FF]/.test(textToSpeak)
+            ? 'bn-BD'
+            : 'en-US'
+          : audioDialect;
+      const started = speakText(textToSpeak, {
+        language: fbDialect === 'en-US' ? 'en' : 'bn',
+        dialect: fbDialect,
+        gender: audioGender === 'male' ? 'male' : 'female',
+        rate: audioSpeed,
+        autoSpeak: true,
+      });
+      if (started) {
+        setGeneratedAudioVoice(`Browser Voice (${fbDialect})`);
+        setAudioStatusBanner({
+          type: 'success',
+          message: `🔊 Playing via Browser Voice Engine (${fbDialect}) — direct speech output active!`,
+        });
+        onNotify(`Playing audio directly via Browser Voice (${fbDialect})`);
+      } else {
+        setAudioStatusBanner({ type: 'error', message: '⚠️ Browser audio playback unavailable.' });
+      }
     } finally {
       setBusy(false);
     }
@@ -2006,6 +2117,28 @@ export function ToolsSuiteView({
               >
                 <ImageIcon className="w-3.5 h-3.5" style={{ color: '#ffffff' }} />
                 <span style={{ color: '#ffffff' }}>Open in PicLumen.com (Free Unlimited FLUX)</span>
+                <ExternalLink className="w-3.5 h-3.5" style={{ color: '#ffffff' }} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleLaunchExternalImageStudio('bing')}
+                style={{ backgroundColor: '#0f766e', color: '#ffffff' }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white btn-dark-contrast hover:bg-teal-800 shadow-xs transition"
+              >
+                <ImageIcon className="w-3.5 h-3.5" style={{ color: '#ffffff' }} />
+                <span style={{ color: '#ffffff' }}>Open in Bing Image Creator (Free)</span>
+                <ExternalLink className="w-3.5 h-3.5" style={{ color: '#ffffff' }} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleLaunchExternalImageStudio('ideogram')}
+                style={{ backgroundColor: '#b45309', color: '#ffffff' }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-700 text-white btn-dark-contrast hover:bg-amber-800 shadow-xs transition"
+              >
+                <Sparkles className="w-3.5 h-3.5" style={{ color: '#ffffff' }} />
+                <span style={{ color: '#ffffff' }}>Open in Ideogram AI (Free)</span>
                 <ExternalLink className="w-3.5 h-3.5" style={{ color: '#ffffff' }} />
               </button>
 
