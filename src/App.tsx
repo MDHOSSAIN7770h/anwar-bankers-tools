@@ -28,6 +28,7 @@ import {
   Briefcase,
   TrendingUp,
   LayoutGrid,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   AmlAlert,
@@ -1452,6 +1453,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const originalPortalUrl =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://localhost:8080/'
+      : 'https://mdhossain7770h.github.io/anwar-ai-portal/';
+
   return (
     <div className={`min-h-screen bg-[#F7F6F2] text-slate-900 flex ${uiLang === 'bn' ? 'lang-bn' : ''}`}>
       {/* Desktop Persistent Sidebar — Pro Executive 20px Layout (Only mounted on Desktop >= 1024px) */}
@@ -1471,6 +1478,20 @@ export default function App() {
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+          {/* 0. BACK TO ORIGINAL PORTAL BUTTON */}
+          <a
+            href={originalPortalUrl}
+            style={{ backgroundColor: '#fff7ed', color: '#9a3412' }}
+            className={`w-full flex items-center justify-between gap-2 px-4 py-3 rounded-2xl text-[16px] font-bold transition border-2 border-orange-400 hover:bg-orange-100 shadow-xs ${uiLang === 'bn' ? 'font-bangla' : ''}`}
+          >
+            <span className="flex items-center gap-2.5 truncate">
+              <ArrowLeft className="w-4 h-4 shrink-0 text-orange-600" />
+              <span className="truncate">
+                {uiLang === 'bn' ? 'মূল পোর্টালে ফিরে যান' : 'Back to Main Portal'}
+              </span>
+            </span>
+          </a>
+
           {/* 1. TOP LEFT-SIDE BUTTON: DASHBOARD WITH 4-ITEM DROPDOWN LIST */}
           <div>
             <button
@@ -1679,6 +1700,20 @@ export default function App() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+              {/* Mobile / Tablet Back to Original Portal */}
+              <a
+                href={originalPortalUrl}
+                style={{ backgroundColor: '#fff7ed', color: '#9a3412' }}
+                className={`w-full flex items-center justify-between gap-2 px-4 py-3 rounded-2xl text-[16px] font-bold transition border-2 border-orange-400 hover:bg-orange-100 ${uiLang === 'bn' ? 'font-bangla' : ''}`}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <ArrowLeft className="w-4 h-4 shrink-0 text-orange-600" />
+                  <span className="truncate">
+                    {uiLang === 'bn' ? 'মূল পোর্টালে ফিরে যান' : 'Back to Main Portal'}
+                  </span>
+                </span>
+              </a>
+
               {/* Mobile / Tablet Top DASHBOARD Dropdown */}
               <div>
                 <button
@@ -1916,6 +1951,17 @@ export default function App() {
               flexShrink: 0,
             }}
           >
+            <a
+              href={originalPortalUrl}
+              style={{ backgroundColor: '#fff7ed', color: '#9a3412' }}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-extrabold border border-white hover:bg-orange-100 shadow-xs transition whitespace-nowrap"
+              title="Back to ANWAR AI PORTAL"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">{uiLang === 'bn' ? 'মূল পোর্টাল' : 'Portal'}</span>
+              <span className="hidden sm:inline">{uiLang === 'bn' ? 'মূল পোর্টালে ফিরুন' : 'Back to Main Portal'}</span>
+            </a>
+
             <button
               onClick={() => {
                 const nextDialect =
