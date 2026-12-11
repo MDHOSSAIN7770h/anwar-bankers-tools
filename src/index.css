@@ -1,0 +1,280 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-bangla: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', sans-serif;
+    --font-bangla-serif: 'Tiro Bangla', 'Noto Sans Bengali', serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --bg-offwhite: #f7f6f2;
+    --bg-surface: #ffffff;
+    --bg-inset: #f2f0ea;
+    --border-subtle: #e5e2d9;
+  }
+
+  html {
+    overflow-x: clip;
+    max-width: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-offwhite);
+    color: #0f172a;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: clip;
+    max-width: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  @media (min-width: 640px) {
+    body {
+      font-size: 18px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    body {
+      font-size: 20px;
+    }
+  }
+
+  /* Crisp Bengali typography optimization: preserves ligatures (যুক্তাক্ষর) and ascenders/descenders */
+  .lang-bn,
+  .font-bangla {
+    font-family: var(--font-bangla);
+    letter-spacing: 0 !important;
+    line-height: 1.65;
+    font-feature-settings: "kern" 1, "liga" 1;
+  }
+
+  .font-bangla-formal {
+    font-family: var(--font-bangla-serif);
+    letter-spacing: 0 !important;
+    line-height: 1.75;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  /* Responsive pro-level readable typography: 16px on Mobile (prevents iOS zoom & cramping), 18px Tablet, 20px Desktop */
+  input[type="text"],
+  input[type="number"],
+  input[type="password"],
+  textarea,
+  select {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  @media (min-width: 1024px) {
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    textarea {
+      font-size: 20px;
+      line-height: 1.55;
+    }
+  }
+
+  .pro-body-20 p,
+  .pro-body-20 li,
+  .pro-body-20 pre,
+  .pro-body-20 td {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  @media (min-width: 640px) {
+    .pro-body-20 p,
+    .pro-body-20 li,
+    .pro-body-20 pre,
+    .pro-body-20 td {
+      font-size: 18px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .pro-body-20 p,
+    .pro-body-20 li,
+    .pro-body-20 pre,
+    .pro-body-20 td {
+      font-size: 20px;
+    }
+  }
+
+  .pro-body-20 h1 {
+    font-size: clamp(22px, 2.4vw, 34px);
+    line-height: 1.25;
+  }
+
+  .pro-body-20 h2 {
+    font-size: clamp(19px, 1.8vw, 24px);
+    line-height: 1.3;
+  }
+
+  .pro-body-20 h3 {
+    font-size: clamp(17px, 1.5vw, 21px);
+    line-height: 1.35;
+  }
+}
+
+/* Bulletproof global button contrast guards (prevents invisible text on any browser, zoom, or extension) */
+button.text-white,
+a.text-white,
+.btn-dark-contrast {
+  color: #ffffff !important;
+}
+.btn-dark-contrast svg {
+  color: inherit;
+}
+
+header button.bg-white,
+header button.bg-white\/95,
+.btn-light-contrast {
+  color: #0f172a !important;
+}
+.btn-light-contrast svg {
+  color: inherit;
+}
+
+/* Strictly mutually-exclusive standard CSS breakpoints (works on 100% of mobile/tablet/desktop browsers & zoom levels) */
+.desktop-only-sidebar {
+  display: none !important;
+}
+.desktop-only-banner {
+  display: none !important;
+}
+.mobile-only-chrome {
+  display: flex !important;
+}
+.mobile-only-nav {
+  display: block !important;
+}
+
+@media (min-width: 1024px) {
+  .desktop-only-sidebar {
+    display: flex !important;
+  }
+  .desktop-only-banner {
+    display: flex !important;
+  }
+  .mobile-only-chrome {
+    display: none !important;
+  }
+  .mobile-only-nav {
+    display: none !important;
+  }
+}
+
+/* Clean warm off-white scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #f2f0ea;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbc6b8;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a294;
+}
+
+/* Safe area padding for iOS/Android mobile bottom navigation */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@keyframes pulse-border {
+  0%, 100% { border-color: rgba(5, 150, 105, 0.35); }
+  50% { border-color: rgba(5, 150, 105, 0.85); }
+}
+
+.animate-pulse-border {
+  animation: pulse-border 2s ease-in-out infinite;
+}
+
+@keyframes voice-bar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+.voice-bar {
+  animation: voice-bar 0.7s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes avatar-breathe {
+  0%, 100% { transform: scale(1) translateY(0px); }
+  50% { transform: scale(1.022) translateY(-2px); }
+}
+
+@keyframes avatar-speak-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.35); }
+  50% { transform: scale(1.035); box-shadow: 0 0 0 14px rgba(5, 150, 105, 0); }
+}
+
+@keyframes avatar-listen-ring {
+  0% { transform: scale(0.95); opacity: 0.85; }
+  100% { transform: scale(1.28); opacity: 0; }
+}
+
+@keyframes holo-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.avatar-breathe {
+  animation: avatar-breathe 4.2s ease-in-out infinite;
+}
+
+.avatar-speak-pulse {
+  animation: avatar-speak-pulse 1.15s ease-in-out infinite;
+}
+
+.avatar-listen-ring {
+  animation: avatar-listen-ring 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.holo-spin {
+  animation: holo-spin 8s linear infinite;
+}
+
+@keyframes studio-live-motion {
+  0%, 100% { transform: scale(1.01) translate3d(0px, 0px, 0px); }
+  50% { transform: scale(1.038) translate3d(0px, -3px, 0px); }
+}
+
+@keyframes studio-speak-motion {
+  0%, 100% { transform: scale(1.025) translate3d(0px, 0px, 0px); }
+  25% { transform: scale(1.045) translate3d(1px, -2px, 0px); }
+  50% { transform: scale(1.032) translate3d(-1px, -3px, 0px); }
+  75% { transform: scale(1.048) translate3d(0.5px, -1px, 0px); }
+}
+
+@keyframes studio-sheen {
+  0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  40% { opacity: 0.22; }
+  100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+}
+
+.avatar-studio-idle {
+  animation: studio-live-motion 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.avatar-studio-speaking {
+  animation: studio-speak-motion 1.35s ease-in-out infinite;
+  will-change: transform;
+}
+
+.studio-sheen-sweep {
+  animation: studio-sheen 6s ease-in-out infinite;
+}
+
