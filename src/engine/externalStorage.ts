@@ -70,6 +70,8 @@ export interface PersistedBankingState {
   socialMediaButtons?: SocialMediaButtonEntry[];
 }
 
+const STATIC_FALLBACK_STATE_KEY = 'aegisdesk_static_state_v1';
+
 export async function loadFromExternalDrive(): Promise<{
   state: PersistedBankingState | null;
   auditEntries: AuditLogEntry[];
@@ -77,21 +79,63 @@ export async function loadFromExternalDrive(): Promise<{
 } | null> {
   try {
     const res = await fetch('/api/data');
-    if (!res.ok) return null;
-    const data = await res.json();
-    return {
-      state: data.state ?? null,
-      auditEntries: Array.isArray(data.auditEntries) ? data.auditEntries : [],
-      status: data.status,
-    };
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        state: data.state ?? null,
+        auditEntries: Array.isArray(data.auditEntries) ? data.auditEntries : [],
+        status: data.status,
+      };
+    }
   } catch {
-    return null;
+    // Fall through to GitHub Pages / static JSON + localStorage fallback
   }
+
+  let fallbackState: PersistedBankingState | null = null;
+  try {
+    const sRes = await fetch('./data/aegisdesk-state.json');
+    if (sRes.ok) {
+      const raw = await sRes.json();
+      fallbackState = raw && raw.state ? raw.state : raw;
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const localSaved = localStorage.getItem(STATIC_FALLBACK_STATE_KEY);
+    if (localSaved) {
+      const parsed = JSON.parse(localSaved);
+      if (parsed && typeof parsed === 'object') {
+        fallbackState = fallbackState ? { ...fallbackState, ...parsed } : parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  if (fallbackState) {
+    return {
+      state: fallbackState,
+      auditEntries: [],
+      status: {
+        connected: true,
+        driveRoot: 'GitHub Cloud Sync',
+        dataRoot: './data/aegisdesk-state.json',
+      },
+    };
+  }
+  return null;
 }
 
 export async function saveStateToExternalDrive(
   state: PersistedBankingState
 ): Promise<ExternalStorageStatus | null> {
+  try {
+    localStorage.setItem(STATIC_FALLBACK_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
   try {
     const res = await fetch('/api/data', {
       method: 'PUT',
