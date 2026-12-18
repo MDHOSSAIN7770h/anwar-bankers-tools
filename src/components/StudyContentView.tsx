@@ -805,7 +805,7 @@ export function StudyContentView({
   const parsedBlocks = generatedContent ? parseStudyBlocks(generatedContent) : [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-20">
       {/* Top Banner */}
       <div className="rounded-3xl border border-[#DFDBD0] bg-gradient-to-r from-[#FFF7ED] via-white to-[#ECFDF5] p-4 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">

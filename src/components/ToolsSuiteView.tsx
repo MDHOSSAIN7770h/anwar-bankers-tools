@@ -2468,7 +2468,7 @@ export function ToolsSuiteView({
           SECTION F: GENERATED PICTURE OUTPUT (Tools 5 & 8)
          ============================================================ */}
       {isPictureTool && generatedImageUrl && (
-        <div className="rounded-2xl border-2 border-emerald-500/40 bg-white shadow-md p-4 sm:p-5 space-y-3">
+        <div className="rounded-2xl border-2 border-emerald-500/40 bg-white shadow-md p-4 sm:p-5 space-y-3 mb-20">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -2503,7 +2503,13 @@ export function ToolsSuiteView({
               )}
               <a
                 href={generatedImageUrl}
-                download={`ANWAR_AI_Picture_${Date.now()}.png`}
+                download={`ANWAR_AI_Picture_${Date.now()}.${
+                  generatedImageUrl.startsWith('data:image/jpeg')
+                    ? 'jpg'
+                    : generatedImageUrl.startsWith('data:image/webp')
+                      ? 'webp'
+                      : 'png'
+                }`}
                 style={{ backgroundColor: '#059669', color: '#ffffff' }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white btn-dark-contrast hover:bg-emerald-700"
               >
@@ -2704,7 +2710,7 @@ export function ToolsSuiteView({
           SECTION H: COMPLETED EDITABLE WORK OUTPUT (All Writing, OCR, Excel, Email, WhatsApp, Transcript Tools)
          ============================================================ */}
       {generatedText && (
-        <div className="rounded-2xl border-2 border-emerald-500/45 bg-white shadow-md p-4 sm:p-5 space-y-3">
+        <div className="rounded-2xl border-2 border-emerald-500/45 bg-white shadow-md p-4 sm:p-5 space-y-3 mb-20">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm font-bold text-emerald-800 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" />

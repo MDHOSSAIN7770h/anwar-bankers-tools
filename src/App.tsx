@@ -29,6 +29,8 @@ import {
   TrendingUp,
   LayoutGrid,
   ArrowLeft,
+  PlayCircle,
+  ExternalLink,
 } from 'lucide-react';
 import {
   AmlAlert,
@@ -2252,6 +2254,33 @@ export default function App() {
               onCreateBackup={handleCreateBackupOnDriveE}
             />
           )}
+          {/* Persistent Bottom Line Channel Bar on Every Page */}
+          <footer className="mt-8 mb-16 lg:mb-2 pt-4 border-t border-[#E5E2D9]">
+            <div className="rounded-xl bg-slate-900 text-white border border-slate-700 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm shadow-xs">
+              <div className="flex items-center gap-2 font-bold flex-wrap justify-center sm:justify-start">
+                <PlayCircle className="w-5 h-5 text-red-500 shrink-0" />
+                <span>AI_AUTOMATION Channel:</span>
+                <a
+                  href="https://www.youtube.com/@mdhossain5501-f4g"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-300 hover:text-amber-200 underline break-all"
+                >
+                  https://www.youtube.com/@mdhossain5501-f4g
+                </a>
+              </div>
+              <a
+                href="https://www.youtube.com/@mdhossain5501-f4g"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shrink-0 transition"
+              >
+                <PlayCircle className="w-4 h-4" />
+                <span>Open AI_AUTOMATION Channel</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </footer>
         </main>
 
         {/* Mobile & Small Tablet Persistent Bottom Navigation Bar (Only mounted below 1024px) */}
