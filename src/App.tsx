@@ -1949,18 +1949,18 @@ export default function App() {
               flexDirection: 'row',
               flexWrap: 'nowrap',
               alignItems: 'center',
-              gap: '8px',
+              gap: isDesktop ? '8px' : '6px',
               flexShrink: 0,
             }}
           >
             <a
               href={originalPortalUrl}
               style={{ backgroundColor: '#fff7ed', color: '#9a3412' }}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-extrabold border border-white hover:bg-orange-100 shadow-xs transition whitespace-nowrap"
-              title="Back to ANWAR AI PORTAL"
+              className="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-xs font-extrabold border border-white hover:bg-orange-100 shadow-xs transition whitespace-nowrap"
+              title="Back to Main Portal (ANWAR AI PORTAL)"
+              aria-label="Back to Main Portal"
             >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-              <span className="sm:hidden">{uiLang === 'bn' ? 'মূল পোর্টাল' : 'Portal'}</span>
+              <ArrowLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
               <span className="hidden sm:inline">{uiLang === 'bn' ? 'মূল পোর্টালে ফিরুন' : 'Back to Main Portal'}</span>
             </a>
 
@@ -1977,15 +1977,15 @@ export default function App() {
                 handleVoiceConfigChange({ ...voiceConfig, language: nextLang, dialect: nextDialect });
               }}
               style={{ backgroundColor: '#ffffff', color: '#0f172a' }}
-              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900 btn-light-contrast border border-white/80 hover:bg-orange-50 shadow-xs transition font-bangla whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-900 btn-light-contrast border border-white/80 hover:bg-orange-50 shadow-xs transition font-bangla whitespace-nowrap"
               title="Switch between Bangladeshi Bangla (BD), Indian Bangla (IN), and English"
             >
               <span className="sm:hidden" style={{ color: '#0f172a' }}>
                 {resolveDialect(voiceConfig) === 'bn-BD'
-                  ? '🇧🇩 BD'
+                  ? 'BD'
                   : resolveDialect(voiceConfig) === 'bn-IN'
-                    ? '🇮🇳 IN'
-                    : '🇺🇸 EN'}
+                    ? 'IN'
+                    : 'EN'}
               </span>
               <span className="hidden sm:inline" style={{ color: '#0f172a' }}>
                 {resolveDialect(voiceConfig) === 'bn-BD'
@@ -2011,7 +2011,7 @@ export default function App() {
                   }
                 }}
                 style={{ backgroundColor: '#0f172a', color: '#ffffff' }}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white btn-dark-contrast border border-slate-800 hover:bg-slate-800 shadow-xs transition whitespace-nowrap"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white btn-dark-contrast border border-slate-800 hover:bg-slate-800 shadow-xs transition whitespace-nowrap"
               >
                 {adminUnlocked ? (
                   <Unlock className="w-4 h-4 text-emerald-400 shrink-0" />

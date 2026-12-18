@@ -110,7 +110,9 @@ async function synthesizeNeuralSpeech({ text, locale = 'bn-BD', gender = 'female
 }
 
 const PORT = Number(process.env.AEGIS_STORAGE_PORT || 5174);
-const DATA_ROOT = process.env.AEGIS_DATA_ROOT || 'E:\\AegisDesk-Data';
+const PREFERRED_ROOT = process.env.AEGIS_DATA_ROOT || 'E:\\AegisDesk-Data';
+const FALLBACK_LOCAL_ROOT = path.join(process.cwd(), '.aegisdesk-local-data');
+const DATA_ROOT = fs.existsSync(path.parse(PREFERRED_ROOT).root) ? PREFERRED_ROOT : FALLBACK_LOCAL_ROOT;
 const DB_DIR = path.join(DATA_ROOT, 'database');
 const AUDIT_DIR = path.join(DATA_ROOT, 'audit');
 const DOCS_DIR = path.join(DATA_ROOT, 'documents');
@@ -121,10 +123,6 @@ const STATE_FILE = path.join(DB_DIR, 'aegisdesk-state.json');
 const AUDIT_FILE = path.join(AUDIT_DIR, 'immutable-audit-ledger.ndjson');
 
 function ensureStorageDirs() {
-  const driveRoot = path.parse(DATA_ROOT).root; // e.g. E:\
-  if (!fs.existsSync(driveRoot)) {
-    throw new Error(`External drive ${driveRoot} is not mounted or accessible.`);
-  }
   for (const dir of [DATA_ROOT, DB_DIR, AUDIT_DIR, DOCS_DIR, BACKUPS_DIR, EXPORTS_DIR]) {
     fs.mkdirSync(dir, { recursive: true });
   }
