@@ -125,6 +125,96 @@ const STORAGE_KEY_AI_KEYS = 'aegisdesk_free_ai_keys_v1';
 const STORAGE_KEY_AI_MODEL = 'aegisdesk_free_ai_model_v1';
 const STORAGE_KEY_VOICE = 'aegisdesk_voice_v1';
 const STORAGE_KEY_LANG = 'aegisdesk_lang_v1';
+const STORAGE_KEY_ADMIN = 'aegisdesk_admin_unlocked_v1';
+const ADMIN_PASS_SHA256 = 'f1866337682d4bea4e61bcf33f2a2f3d4acd27c32145778ec1c12ade39188611';
+
+function sha256FallbackHex(ascii: string): string {
+  const rightRotate = (value: number, amount: number) => (value >>> amount) | (value << (32 - amount));
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let result = '';
+  const words: number[] = [];
+  const bytes = new TextEncoder().encode(ascii);
+  const asciiBitLength = bytes.length * 8;
+  const hash: number[] = [];
+  const k: number[] = [];
+  let primeCounter = 0;
+  const isComposite: Record<number, number> = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  const padded = new Uint8Array(bytes.length + 1);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  let i = 0;
+  const tmp: number[] = Array.from(padded);
+  while (tmp.length % 64 !== 56) tmp.push(0);
+  for (i = 0; i < tmp.length; i++) {
+    words[i >> 2] |= tmp[i] << (((3 - i) % 4) * 8);
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength | 0;
+  for (let j = 0; j < words.length; ) {
+    const w = words.slice(j, (j += 16));
+    const oldHash = hash.slice(0);
+    for (i = 0; i < 64; i++) {
+      const w15 = w[i - 15];
+      const w2 = w[i - 2];
+      const a = hash[0];
+      const e = hash[4];
+      const temp1 =
+        hash[7] +
+        (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+        ((e & hash[5]) ^ (~e & hash[6])) +
+        k[i] +
+        (w[i] =
+          i < 16
+            ? w[i]
+            : (w[i - 16] +
+                (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                w[i - 7] +
+                (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+              0);
+      const temp2 =
+        (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+        ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash[7] = hash[6];
+      hash[6] = hash[5];
+      hash[5] = hash[4];
+      hash[4] = (hash[3] + temp1) | 0;
+      hash[3] = hash[2];
+      hash[2] = hash[1];
+      hash[1] = hash[0];
+      hash[0] = (temp1 + temp2) | 0;
+    }
+    for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (i = 0; i < 8; i++) {
+    for (let j = 3; j + 1; j--) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += (b < 16 ? '0' : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch {
+    // Fallback below
+  }
+  return sha256FallbackHex(text);
+}
 
 export default function App() {
   const [section, setSection] = useState<NavSection>('overview');
@@ -133,7 +223,13 @@ export default function App() {
   const [dashboardSubPage, setDashboardSubPage] = useState<DashboardSubPage>('training-record');
   const [toolsDropdownOpen, setToolsDropdownOpen] = useState(true);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
-  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY_ADMIN) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
   const [adminPasswordError, setAdminPasswordError] = useState('');
@@ -1387,61 +1483,91 @@ export default function App() {
   const handleAdminUnlockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAdminPasswordError('');
+    const candidatePwd = adminPasswordInput.trim();
+    let verifiedOk = false;
+    let verifiedSource = 'Local SHA-256 Auth';
+
     try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
       const res = await fetch('/api/admin/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: adminPasswordInput }),
+        body: JSON.stringify({ password: candidatePwd }),
+        signal: controller.signal,
       });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        setAdminUnlocked(true);
-        setAdminModalOpen(false);
-        setAdminPasswordInput('');
-        recordAudit({
-          actorType: 'HUMAN_OFFICER',
-          actorName: officerName,
-          actorRole: officerRole,
-          category: 'governance',
-          action: 'Admin Panel Unlocked via Authenticated Password',
-          promptOrTrigger: 'Admin Security Gate',
-          toolCall: 'admin_auth.verify_sha256()',
-          dataSources: ['Admin Auth Service'],
-          rulesApplied: ['ADMIN-ACCESS-CONTROL'],
-          outcome: 'APPROVED',
-        });
-        if (pendingAdminSection) {
-          setSection(pendingAdminSection);
-          setPendingAdminSection(null);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else {
-          setAdminMenuOpen(true);
-        }
-        showToast(uiLang === 'bn' ? 'অ্যাডমিন প্যানেল আনলক হয়েছে' : 'Admin Panel Unlocked');
+      clearTimeout(timer);
+      const ctype = res.headers.get('content-type') || '';
+      if (ctype.includes('application/json')) {
+        const data = await res.json();
+        verifiedOk = Boolean(res.ok && data.ok);
+        verifiedSource = 'Admin Auth Service';
       } else {
-        setAdminPasswordError(
-          uiLang === 'bn' ? 'ভুল পাসওয়ার্ড! অনুগ্রহ করে সঠিক অ্যাডমিন পাসওয়ার্ড দিন।' : 'Incorrect Admin Password. Access denied.'
-        );
-        recordAudit({
-          actorType: 'SYSTEM',
-          actorName: 'Admin Auth Gate',
-          actorRole: 'Security',
-          category: 'governance',
-          action: 'Blocked Invalid Admin Panel Password Attempt',
-          promptOrTrigger: 'Failed Admin Unlock Attempt',
-          toolCall: 'admin_auth.verify_sha256()',
-          dataSources: ['Admin Auth Service'],
-          rulesApplied: ['ADMIN-ACCESS-CONTROL'],
-          outcome: 'BLOCKED',
-        });
+        // Static hosting (GitHub Pages / offline build) returns non-JSON 404 -> use SHA-256 check
+        const digest = await sha256Hex(candidatePwd);
+        verifiedOk = digest === ADMIN_PASS_SHA256;
       }
     } catch {
-      setAdminPasswordError('Unable to reach authentication server.');
+      // Static GitHub Pages or offline mode without backend -> verify SHA-256 directly
+      const digest = await sha256Hex(candidatePwd);
+      verifiedOk = digest === ADMIN_PASS_SHA256;
+    }
+
+    if (verifiedOk) {
+      setAdminUnlocked(true);
+      try {
+        localStorage.setItem(STORAGE_KEY_ADMIN, '1');
+      } catch {
+        // ignore storage errors
+      }
+      setAdminModalOpen(false);
+      setAdminPasswordInput('');
+      recordAudit({
+        actorType: 'HUMAN_OFFICER',
+        actorName: officerName,
+        actorRole: officerRole,
+        category: 'governance',
+        action: 'Admin Panel Unlocked via Authenticated Password',
+        promptOrTrigger: 'Admin Security Gate',
+        toolCall: 'admin_auth.verify_sha256()',
+        dataSources: [verifiedSource],
+        rulesApplied: ['ADMIN-ACCESS-CONTROL'],
+        outcome: 'APPROVED',
+      });
+      if (pendingAdminSection) {
+        setSection(pendingAdminSection);
+        setPendingAdminSection(null);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        setAdminMenuOpen(true);
+      }
+      showToast(uiLang === 'bn' ? 'অ্যাডমিন প্যানেল আনলক হয়েছে' : 'Admin Panel Unlocked');
+    } else {
+      setAdminPasswordError(
+        uiLang === 'bn' ? 'ভুল পাসওয়ার্ড! অনুগ্রহ করে সঠিক অ্যাডমিন পাসওয়ার্ড দিন।' : 'Incorrect Admin Password. Access denied.'
+      );
+      recordAudit({
+        actorType: 'SYSTEM',
+        actorName: 'Admin Auth Gate',
+        actorRole: 'Security',
+        category: 'governance',
+        action: 'Blocked Invalid Admin Panel Password Attempt',
+        promptOrTrigger: 'Failed Admin Unlock Attempt',
+        toolCall: 'admin_auth.verify_sha256()',
+        dataSources: [verifiedSource],
+        rulesApplied: ['ADMIN-ACCESS-CONTROL'],
+        outcome: 'BLOCKED',
+      });
     }
   };
 
   const handleLockAdminPanel = () => {
     setAdminUnlocked(false);
+    try {
+      localStorage.removeItem(STORAGE_KEY_ADMIN);
+    } catch {
+      // ignore storage errors
+    }
     setAdminMenuOpen(false);
     if (isAdminProtectedSection(section)) {
       setSection('overview');
