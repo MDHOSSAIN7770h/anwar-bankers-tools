@@ -126,7 +126,46 @@ const STORAGE_KEY_AI_MODEL = 'aegisdesk_free_ai_model_v1';
 const STORAGE_KEY_VOICE = 'aegisdesk_voice_v1';
 const STORAGE_KEY_LANG = 'aegisdesk_lang_v1';
 const STORAGE_KEY_ADMIN = 'aegisdesk_admin_unlocked_v1';
+const PORTAL_SESSION_KEY = 'anwar_ai_remember_user_v1';
+const PORTAL_COOKIE_KEY = 'anwar_ai_session_v1';
 const ADMIN_PASS_SHA256 = 'f1866337682d4bea4e61bcf33f2a2f3d4acd27c32145778ec1c12ade39188611';
+
+function hasValidPortalLogin(): boolean {
+  try {
+    const rawLs = localStorage.getItem(PORTAL_SESSION_KEY);
+    if (rawLs) {
+      const parsed = JSON.parse(rawLs);
+      if (parsed && parsed.role) return true;
+    }
+  } catch {
+    // ignore storage parse error
+  }
+  try {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + PORTAL_COOKIE_KEY + '=([^;]*)'));
+    if (m) {
+      const parsed = JSON.parse(decodeURIComponent(m[1]));
+      if (parsed && parsed.role) return true;
+    }
+  } catch {
+    // ignore cookie parse error
+  }
+  try {
+    if (localStorage.getItem(STORAGE_KEY_ADMIN) === '1') return true;
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+function getPortalLoginRedirectUrl(): string {
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ) {
+    return `http://${window.location.hostname}:8080/?redirect=bankers`;
+  }
+  return 'https://mdhossain7770h.github.io/anwar-ai-portal/?redirect=bankers';
+}
 
 function sha256FallbackHex(ascii: string): string {
   const rightRotate = (value: number, amount: number) => (value >>> amount) | (value << (32 - amount));
@@ -217,6 +256,28 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 export default function App() {
+  const [portalLoggedIn, setPortalLoggedIn] = useState<boolean>(() => hasValidPortalLogin());
+  const loginRedirectUrl = getPortalLoginRedirectUrl();
+
+  useEffect(() => {
+    const verifyOrRedirect = () => {
+      const ok = hasValidPortalLogin();
+      setPortalLoggedIn(ok);
+      if (!ok && typeof window !== 'undefined') {
+        window.location.replace(loginRedirectUrl);
+      }
+    };
+    verifyOrRedirect();
+    window.addEventListener('focus', verifyOrRedirect);
+    window.addEventListener('storage', verifyOrRedirect);
+    document.addEventListener('visibilitychange', verifyOrRedirect);
+    return () => {
+      window.removeEventListener('focus', verifyOrRedirect);
+      window.removeEventListener('storage', verifyOrRedirect);
+      document.removeEventListener('visibilitychange', verifyOrRedirect);
+    };
+  }, [loginRedirectUrl]);
+
   const [section, setSection] = useState<NavSection>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dashboardDropdownOpen, setDashboardDropdownOpen] = useState(true);
@@ -1587,6 +1648,28 @@ export default function App() {
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? 'http://localhost:8080/'
       : 'https://mdhossain7770h.github.io/anwar-ai-portal/';
+
+  if (!portalLoggedIn) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+          <div className="w-12 h-12 rounded-full bg-orange-500/20 text-orange-400 mx-auto flex items-center justify-center">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-lg font-bold">Login Required — ANWAR AI PORTAL</h1>
+          <p className="text-xs text-slate-300 font-bangla">
+            এই পোর্টালে প্রবেশ করতে প্রথমে লগইন করতে হবে। আপনাকে লগইন পেজে নিয়ে যাওয়া হচ্ছে...
+          </p>
+          <a
+            href={loginRedirectUrl}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold transition"
+          >
+            Go to Login Page
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`min-h-screen bg-[#F7F6F2] text-slate-900 flex ${uiLang === 'bn' ? 'lang-bn' : ''}`}>
