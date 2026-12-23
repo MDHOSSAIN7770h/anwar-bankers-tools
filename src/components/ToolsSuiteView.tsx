@@ -58,6 +58,7 @@ import {
   FREE_AI_MODEL_CATALOG,
   FreeAiApiKeys,
   FreeAiModelOption,
+  isSocialMediaContentRequest,
   stripUnwantedSymbols,
 } from '../engine/freeAiModels';
 import {
@@ -560,9 +561,16 @@ export function ToolsSuiteView({
         : '';
 
     const isExcelTool = activeTool === 'excel-all-tasks' || activeTool === 'excel-checking';
-    const plainTextRule = isExcelTool
-      ? 'FORMAT RULE: Write clean plain text without Markdown symbols like #, ##, *, **, -, bullet points, ---, or backticks (only use * or = inside Excel formula strings).'
-      : 'FORMAT RULE: Write ONLY clean natural plain text. NEVER use symbols like #, ##, *, **, -, bullet points, ---, or backticks.';
+    const isSocialMediaContent =
+      activeTool === 'content-writing'
+        ? contentDocType === 'Social Media / Promotional Copy' ||
+          isSocialMediaContentRequest(`${promptInput} ${contentTitle}`)
+        : false;
+    const plainTextRule = isSocialMediaContent
+      ? 'SOCIAL MEDIA FORMAT RULE: Symbols, hashtags (#), and expressive emojis are ALLOWED because this is Social Media content.'
+      : isExcelTool
+        ? 'OFFICIAL DOCUMENT FORMAT RULE: Write clean official plain text ONLY. NEVER include emojis or Markdown symbols like #, ##, *, **, -, _, ~, |, bullet symbols, ---, or backticks (only use * or = inside Excel formula strings).'
+        : 'OFFICIAL DOCUMENT FORMAT RULE: All generated content is for OFFICIAL usage. Write pure, clean, formal plain text ONLY. NEVER add ANY symbols, Markdown, or emojis (#, ##, *, **, -, _, ~, |, bullet symbols, arrows, stars, checkmarks, ---, backticks, or emojis).';
 
     const fullInstruction = `${toolInstructions[activeTool]}\n${plainTextRule}\n\n${contentMetaBlock}USER KEYWORDS / CONTENT DETAILS:\n${
       promptInput || generatedText || contentTitle
@@ -576,15 +584,20 @@ export function ToolsSuiteView({
       keys: freeAiKeys,
       uiLang: outputLang === 'bn' ? 'bn' : 'en',
       psychProfile: toolPsych,
+      allowSocialMediaSymbols: isSocialMediaContent,
     });
 
     setBusy(false);
 
     if (res.ok && res.result) {
-      const cleanOutput = stripUnwantedSymbols(res.result.deliverableContent, isExcelTool);
+      const cleanOpts = {
+        preserveExcelFormulas: isExcelTool,
+        allowSocialMediaSymbols: isSocialMediaContent,
+      };
+      const cleanOutput = stripUnwantedSymbols(res.result.deliverableContent, cleanOpts);
       const cleanTitle = stripUnwantedSymbols(
-        res.result.deliverableTitle || `${meta.labelEn} — ${res.result.entityName}`,
-        isExcelTool,
+        res.result.deliverableTitle || `${meta.labelEn}: ${res.result.entityName}`,
+        { allowSocialMediaSymbols: isSocialMediaContent },
       );
       if (res.status) onStorageStatusUpdate(res.status);
       setGeneratedText(cleanOutput);
@@ -2368,6 +2381,13 @@ export function ToolsSuiteView({
                 <option value="Research / Analytical Essay">Research / Essay</option>
                 <option value="Comprehensive Policy / Custom Document">Comprehensive Document</option>
               </select>
+              <div className="mt-1 text-[10px] font-bold">
+                {contentDocType === 'Social Media / Promotional Copy' ? (
+                  <span className="text-sky-700">Social Media Mode: Symbols &amp; Hashtags Allowed</span>
+                ) : (
+                  <span className="text-emerald-700">Official Mode: Clean Plain Text (No Symbols)</span>
+                )}
+              </div>
             </div>
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">

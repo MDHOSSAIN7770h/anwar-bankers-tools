@@ -43,6 +43,7 @@ import {
   FREE_AI_MODEL_CATALOG,
   FreeAiApiKeys,
   FreeAiModelOption,
+  stripUnwantedSymbols,
 } from '../engine/freeAiModels';
 import {
   MultimodalAttachment,
@@ -175,18 +176,15 @@ function normalizeText(raw: string): string {
 }
 
 function stripMarkdownForPlainCopy(md: string): string {
-  return normalizeText(md)
-    .replace(/^#{1,3}\s+/gm, '')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
+  const preClean = normalizeText(md)
     .replace(/^\|[\s\-:|]+\|$/gm, '')
     .replace(/^\|(.+)\|$/gm, (_, row) =>
       row
         .split('|')
         .map((c: string) => c.trim())
-        .join('   |   ')
+        .join('   ')
     );
+  return stripUnwantedSymbols(preClean, { allowSocialMediaSymbols: false });
 }
 
 type ParsedBlock =
@@ -642,10 +640,10 @@ export function StudyContentView({
       const data = await res.json();
       if (res.ok && data.ok && data.content) {
         if (data.status) onStorageStatusUpdate(data.status);
-        const cleanMd = normalizeText(data.content);
+        const cleanMd = stripUnwantedSymbols(normalizeText(data.content), { allowSocialMediaSymbols: false });
         const refs: WebReference[] = Array.isArray(data.webReferences) ? data.webReferences : [];
 
-        setGeneratedTitle(data.title || `${modeInfo.labelEn} — ${promptInput.slice(0, 60)}`);
+        setGeneratedTitle(stripUnwantedSymbols(data.title || `${modeInfo.labelEn}: ${promptInput.slice(0, 60)}`, { allowSocialMediaSymbols: false }));
         setGeneratedContent(cleanMd);
         setStudyReferences(refs);
         setUsedModelLabel(data.usedModel || selectedModel.label);

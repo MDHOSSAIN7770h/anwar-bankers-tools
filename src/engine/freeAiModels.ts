@@ -300,45 +300,101 @@ export async function discoverFreeAiServers(): Promise<FreeAiServerDiscovery> {
   }
 }
 
-export function stripUnwantedSymbols(raw: string, preserveExcelFormulas = false): string {
+export interface StripSymbolOptions {
+  preserveExcelFormulas?: boolean;
+  allowSocialMediaSymbols?: boolean;
+}
+
+/**
+ * Detects whether a prompt or tool selection explicitly requests Social Media content.
+ * Only Social Media content is permitted to contain emojis, hashtags (#), and decorative symbols;
+ * all other content is treated as Official Usage and stripped of symbols.
+ */
+export function isSocialMediaContentRequest(text: string): boolean {
+  const src = String(text || '');
+  return /\b(social\s*media|facebook\s*(?:post|ad|caption|page)?|instagram|linkedin\s*(?:post|caption)?|twitter|x\s*post|tiktok|youtube\s*(?:caption|description|post|shorts)|reels|hashtags?|promotional\s*copy|social\s*post)\b|সোশ্যাল\s*মিডিয়া|ফেসবুক\s*পোস্ট|ইনস্টাগ্রাম|হ্যাশট্যাগ/i.test(
+    src
+  );
+}
+
+/**
+ * Sanitizes AI-generated text:
+ * - Official mode (default): strips Markdown (#, *, **, _, ~, `, |, >), decorative bullets/arrows/stars,
+ *   horizontal dividers (---, ===), standalone @, and ALL emojis/pictographs.
+ *   Preserves genuine email addresses, dates (2026-12-24), BDT (/-), currency ($10,000), and Excel (=) formulas.
+ * - Social Media mode (allowSocialMediaSymbols=true): keeps hashtags (#), emojis, and social symbols.
+ */
+export function stripUnwantedSymbols(
+  raw: string,
+  preserveExcelOrOpts: boolean | StripSymbolOptions = false
+): string {
   if (!raw) return '';
+  const opts: StripSymbolOptions =
+    typeof preserveExcelOrOpts === 'boolean'
+      ? { preserveExcelFormulas: preserveExcelOrOpts, allowSocialMediaSymbols: false }
+      : preserveExcelOrOpts;
+  const preserveExcelFormulas = Boolean(opts.preserveExcelFormulas);
+  const allowSocialMediaSymbols = Boolean(opts.allowSocialMediaSymbols);
+
   let text = String(raw);
+  // Always strip code-fence wrappers so output never shows ```markdown or ```
   text = text.replace(/```[a-zA-Z0-9_-]*\r?\n?/g, '').replace(/```/g, '');
+
+  if (allowSocialMediaSymbols) {
+    // Social Media Content: keep hashtags, emojis, and social symbols; only trim trailing whitespace
+    return text.replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // Official Content Mode: ZERO Markdown, ZERO decorative symbols, ZERO emojis
   text = text.replace(/`([^`\n]+)`/g, '$1').replace(/`/g, '');
+
   const lines = text.split(/\r?\n/).map((line) => {
     const trimmed = line.trim();
     if (preserveExcelFormulas && /^=/.test(trimmed)) {
       return line;
     }
-    if (/^[-_*=]{3,}\s*$/.test(trimmed)) {
+    if (/^[-_*=|]{3,}\s*$/.test(trimmed)) {
+      return '';
+    }
+    if (/^\|[\s|:-]+\|$/.test(trimmed)) {
       return '';
     }
     let cleaned = line;
     cleaned = cleaned.replace(/^\s*#{1,6}\s*/g, '');
-    cleaned = cleaned.replace(/\s+#{2,6}\s+/g, ' ');
-    cleaned = cleaned.replace(/^\s*[-*+•▪▫◦]+\s+/g, '');
+    cleaned = cleaned.replace(/\s+#{1,6}\s+/g, ' ');
+    cleaned = cleaned.replace(/#/g, '');
+    cleaned = cleaned.replace(/^\s*[-*+•▪▫◦▹▸►❖✔✓➜➤★☆◆◇●○]+\s+/g, '');
     cleaned = cleaned.replace(/^\s*>+\s?/g, '');
     cleaned = cleaned.replace(/\*\*\*([^*]+)\*\*\*/g, '$1');
     cleaned = cleaned.replace(/\*\*([^*]+)\*\*/g, '$1');
     cleaned = cleaned.replace(/\*([^*\n]+)\*/g, '$1');
     cleaned = cleaned.replace(/__([^_]+)__/g, '$1');
-    cleaned = cleaned.replace(/\*/g, '');
-    if (/^\|[\s|:-]+\|$/.test(cleaned.trim())) {
-      return '';
-    }
+    cleaned = cleaned.replace(/~~([^~]+)~~/g, '$1');
+    cleaned = cleaned.replace(/[*~^|]/g, '');
+    cleaned = cleaned.replace(/[•▪▫◦▹▸►❖✔✓✘✕✖✚➤➜➔➡➢➣▲▼◆◇●○■□★☆※]+/gu, '');
+    cleaned = cleaned.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, '');
+    // Preserve valid emails (user@domain.com) while removing stray @ tags
+    cleaned = cleaned.replace(/(^|\s)@(?=\S)/g, '$1');
+    cleaned = cleaned.replace(/\s{2,}/g, ' ');
     return cleaned.trimEnd();
   });
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function splitBilingualResponse(raw: string): { en: string; bn: string } {
+function splitBilingualResponse(
+  raw: string,
+  opts: StripSymbolOptions = {}
+): { en: string; bn: string } {
   const txt = String(raw || '').trim();
   const bnMatch = txt.match(/(?:\n|\r|^)(?:BN|বাংলা)[:\s-]+([\s\S]+)/i);
   const enMatch = txt.match(/EN[:\s-]+([\s\S]*?)(?=(?:\n|\r)(?:BN|বাংলা)[:\s-]|$)/i);
   if (enMatch && bnMatch) {
-    return { en: stripUnwantedSymbols(enMatch[1].trim()), bn: stripUnwantedSymbols(bnMatch[1].trim()) };
+    return {
+      en: stripUnwantedSymbols(enMatch[1].trim(), opts),
+      bn: stripUnwantedSymbols(bnMatch[1].trim(), opts),
+    };
   }
-  const clean = stripUnwantedSymbols(txt);
+  const clean = stripUnwantedSymbols(txt, opts);
   return { en: clean, bn: clean };
 }
 
@@ -382,6 +438,7 @@ async function runBrowserUnlimitedAiCascade(params: {
   keys: FreeAiApiKeys;
   imageBase64?: string;
   imageMimeType?: string;
+  allowSocialMediaSymbols?: boolean;
 }): Promise<{
   ok: boolean;
   en?: string;
@@ -391,10 +448,15 @@ async function runBrowserUnlimitedAiCascade(params: {
   fallbackNote?: string | null;
   error?: string;
 }> {
+  const allowSocial =
+    params.allowSocialMediaSymbols ?? isSocialMediaContentRequest(params.prompt);
   const baseSys =
     params.systemPrompt ||
     'You are ANWAR AI, a helpful bilingual (English and Bangla) banking & AI automation assistant.';
-  const sys = `${baseSys} STRICT OUTPUT RULE: Write pure, clean, natural document text ONLY. Do NOT use Markdown or unwanted symbols like #, ##, ###, *, **, -, bullet symbols, ---, or backticks. Use clean plain headings and normal paragraphs or numbered steps (1., 2., 3.).`;
+  const formatDirective = allowSocial
+    ? 'SOCIAL MEDIA FORMAT RULE: This is Social Media content, so you may include engaging social media hashtags (#), clean emojis, and expressive symbols where helpful.'
+    : 'STRICT OFFICIAL DOCUMENT RULE: This output is for OFFICIAL usage. Write pure, clean, formal plain text ONLY. Do NOT include ANY symbols, Markdown, or emojis — NO #, ##, *, **, _, ~, |, ---, bullet symbols, arrows, checkmarks, or emojis. Use plain headings and normal paragraphs or numbered steps (1., 2., 3.).';
+  const sys = `${baseSys} ${formatDirective}`;
   const { keys } = params;
 
   type CandidateFn = () => Promise<{ content: string; provider: string; model: string }>;
@@ -526,7 +588,7 @@ async function runBrowserUnlimitedAiCascade(params: {
     attempts++;
     try {
       const out = await runCandidate();
-      const split = splitBilingualResponse(out.content);
+      const split = splitBilingualResponse(out.content, { allowSocialMediaSymbols: allowSocial });
       return {
         ok: true,
         en: split.en,
@@ -552,6 +614,7 @@ export async function queryFreeAiServer(params: {
   keys: FreeAiApiKeys;
   imageBase64?: string;
   imageMimeType?: string;
+  allowSocialMediaSymbols?: boolean;
 }): Promise<{
   ok: boolean;
   en?: string;
@@ -564,6 +627,8 @@ export async function queryFreeAiServer(params: {
   if (params.selectedModel.provider === 'builtin') {
     return { ok: false, error: 'builtin-mode' };
   }
+  const allowSocial =
+    params.allowSocialMediaSymbols ?? isSocialMediaContentRequest(params.prompt);
   try {
     const res = await fetch('/api/ai/chat', {
       method: 'POST',
@@ -576,6 +641,7 @@ export async function queryFreeAiServer(params: {
         keys: params.keys,
         imageBase64: params.imageBase64,
         imageMimeType: params.imageMimeType,
+        allowSocialMediaSymbols: allowSocial,
       }),
     });
     if (res.ok) {
@@ -583,8 +649,8 @@ export async function queryFreeAiServer(params: {
       if (json.ok) {
         return {
           ...json,
-          en: json.en ? stripUnwantedSymbols(json.en) : json.en,
-          bn: json.bn ? stripUnwantedSymbols(json.bn) : json.bn,
+          en: json.en ? stripUnwantedSymbols(json.en, { allowSocialMediaSymbols: allowSocial }) : json.en,
+          bn: json.bn ? stripUnwantedSymbols(json.bn, { allowSocialMediaSymbols: allowSocial }) : json.bn,
         };
       }
     }
@@ -592,5 +658,5 @@ export async function queryFreeAiServer(params: {
     // Fall through to direct browser multi-AI cascade (GitHub Pages / Static / Mobile)
   }
 
-  return runBrowserUnlimitedAiCascade(params);
+  return runBrowserUnlimitedAiCascade({ ...params, allowSocialMediaSymbols: allowSocial });
 }

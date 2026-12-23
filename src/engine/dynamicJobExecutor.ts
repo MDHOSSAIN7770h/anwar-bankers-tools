@@ -1,6 +1,12 @@
 import { DeskCategory, RiskLevel } from '../types/banking';
 import { ExternalStorageStatus } from './externalStorage';
-import { FreeAiApiKeys, FreeAiModelOption, queryFreeAiServer, stripUnwantedSymbols } from './freeAiModels';
+import {
+  FreeAiApiKeys,
+  FreeAiModelOption,
+  isSocialMediaContentRequest,
+  queryFreeAiServer,
+  stripUnwantedSymbols,
+} from './freeAiModels';
 import {
   detectIntentFromMultimodal,
   generateProBilingualAnalysis,
@@ -57,12 +63,16 @@ export async function executeDynamicBankingJob(params: {
   psychProfile?: UserPsychProfile;
   forceWebSearch?: boolean;
   requireReferences?: boolean;
+  allowSocialMediaSymbols?: boolean;
 }): Promise<{
   ok: boolean;
   result?: CompletedJobPayload;
   status?: ExternalStorageStatus;
   error?: string;
 }> {
+  const allowSocialMediaSymbols =
+    params.allowSocialMediaSymbols ?? isSocialMediaContentRequest(params.instruction);
+  const keepFormulaStars = /ALL TASKS OF EXCEL|EXCEL DATA CHECKING/i.test(params.instruction);
   try {
     const res = await fetch('/api/ai/execute-job', {
       method: 'POST',
@@ -98,8 +108,8 @@ export async function executeDynamicBankingJob(params: {
     if (res.ok) {
       const data = await res.json();
       if (data.ok && data.job) {
-        const keepFormulaStars = /ALL TASKS OF EXCEL|EXCEL DATA CHECKING/i.test(params.instruction);
         const rawJob = data.job;
+        const cleanOpts = { preserveExcelFormulas: keepFormulaStars, allowSocialMediaSymbols };
         const job: CompletedJobPayload = {
           id: `JOB-${Date.now().toString().slice(-5)}`,
           createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -111,10 +121,10 @@ export async function executeDynamicBankingJob(params: {
           webReferences: data.webReferences || rawJob?.webReferences || [],
           attachmentNames: params.attachments.map((a) => a.name),
           ...rawJob,
-          deliverableTitle: stripUnwantedSymbols(rawJob.deliverableTitle || ''),
-          deliverableContent: stripUnwantedSymbols(rawJob.deliverableContent || '', keepFormulaStars),
-          summaryEn: stripUnwantedSymbols(rawJob.summaryEn || '', keepFormulaStars),
-          summaryBn: stripUnwantedSymbols(rawJob.summaryBn || '', keepFormulaStars),
+          deliverableTitle: stripUnwantedSymbols(rawJob.deliverableTitle || '', { allowSocialMediaSymbols }),
+          deliverableContent: stripUnwantedSymbols(rawJob.deliverableContent || '', cleanOpts),
+          summaryEn: stripUnwantedSymbols(rawJob.summaryEn || '', cleanOpts),
+          summaryBn: stripUnwantedSymbols(rawJob.summaryBn || '', cleanOpts),
         };
         return {
           ok: true,
@@ -136,16 +146,19 @@ export async function executeDynamicBankingJob(params: {
   const cloudRes = await queryFreeAiServer({
     selectedModel: params.selectedModel,
     prompt: params.instruction,
-    systemPrompt: `You are ANWAR AI, a senior executive banking & automation AI officer. Answer clearly and thoroughly (${params.uiLang === 'bn' ? 'prefer Bangla with English banking terms' : 'in English'}). Write ONLY clean plain text with ZERO symbols like #, *, **, -, or backticks.`,
+    systemPrompt: allowSocialMediaSymbols
+      ? `You are ANWAR AI, a creative bilingual marketing & banking communication specialist. Answer clearly (${params.uiLang === 'bn' ? 'prefer Bangla' : 'in English'}). For this Social Media content, emojis, hashtags (#), and expressive symbols are allowed.`
+      : `You are ANWAR AI, a senior executive banking & automation AI officer. Answer clearly and thoroughly (${params.uiLang === 'bn' ? 'prefer Bangla with English banking terms' : 'in English'}). STRICT OFFICIAL FORMAT: This content is for official usage — write ONLY clean plain text with ZERO symbols, emojis, #, *, **, -, ~, |, or backticks.`,
     keys: params.keys,
     imageBase64: mediaAtt?.base64Data ? mediaAtt.base64Data.replace(/^data:[^;]+;base64,/, '') : undefined,
     imageMimeType: mediaAtt?.mimeType,
+    allowSocialMediaSymbols,
   });
 
   if (cloudRes.ok && (cloudRes.en || cloudRes.bn)) {
-    const keepFormulaStars = /ALL TASKS OF EXCEL|EXCEL DATA CHECKING/i.test(params.instruction);
+    const cleanOpts = { preserveExcelFormulas: keepFormulaStars, allowSocialMediaSymbols };
     const rawContent = params.uiLang === 'bn' ? cloudRes.bn || cloudRes.en || '' : cloudRes.en || cloudRes.bn || '';
-    const content = stripUnwantedSymbols(rawContent, keepFormulaStars);
+    const content = stripUnwantedSymbols(rawContent, cleanOpts);
     return {
       ok: true,
       result: {
@@ -158,15 +171,15 @@ export async function executeDynamicBankingJob(params: {
         desk: intent.desk,
         riskLevel: 'medium',
         confidence: intent.confidence,
-        deliverableTitle: `AI Deliverable — ${params.instruction.slice(0, 50)}`,
+        deliverableTitle: stripUnwantedSymbols(`AI Deliverable: ${params.instruction.slice(0, 50)}`, { allowSocialMediaSymbols }),
         deliverableContent: content,
         stepsExecuted: [
           `Executed via ${cloudRes.model || cloudRes.provider}`,
           'Completed Bilingual Verification',
         ],
         recommendedAction: 'Review generated output before external release.',
-        summaryEn: stripUnwantedSymbols(cloudRes.en || content, keepFormulaStars),
-        summaryBn: stripUnwantedSymbols(cloudRes.bn || content, keepFormulaStars),
+        summaryEn: stripUnwantedSymbols(cloudRes.en || content, cleanOpts),
+        summaryBn: stripUnwantedSymbols(cloudRes.bn || content, cleanOpts),
         attachmentNames: params.attachments.map((a) => a.name),
       },
     };
@@ -180,9 +193,9 @@ export async function executeDynamicBankingJob(params: {
     confidence: intent.confidence,
     language: params.uiLang === 'bn' ? 'bn' : 'en',
   });
-  const keepFormulaStars = /ALL TASKS OF EXCEL|EXCEL DATA CHECKING/i.test(params.instruction);
-  const cleanEn = stripUnwantedSymbols(builtIn.textEn, keepFormulaStars);
-  const cleanBn = stripUnwantedSymbols(builtIn.textBn, keepFormulaStars);
+  const cleanOpts = { preserveExcelFormulas: keepFormulaStars, allowSocialMediaSymbols };
+  const cleanEn = stripUnwantedSymbols(builtIn.textEn, cleanOpts);
+  const cleanBn = stripUnwantedSymbols(builtIn.textBn, cleanOpts);
   return {
     ok: true,
     result: {
@@ -195,7 +208,7 @@ export async function executeDynamicBankingJob(params: {
       desk: intent.desk,
       riskLevel: 'medium',
       confidence: intent.confidence,
-      deliverableTitle: `Built-in Analysis — ${params.instruction.slice(0, 50)}`,
+      deliverableTitle: stripUnwantedSymbols(`Built-in Analysis: ${params.instruction.slice(0, 50)}`, { allowSocialMediaSymbols }),
       deliverableContent: params.uiLang === 'bn' ? cleanBn : cleanEn,
       stepsExecuted: builtIn.proChecks,
       recommendedAction: 'Add a free API key or connect internet for full LLM output.',
