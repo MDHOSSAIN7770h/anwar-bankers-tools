@@ -69,6 +69,7 @@ interface Props {
   selectedAiModelId: string;
   freeAiKeys: FreeAiApiKeys;
   onRecordCompletedTask: (task: Omit<SavedCompletedTask, 'id' | 'taskNumber' | 'timestamp'>) => void;
+  onSubmitBookRequest: (bookOrContentName: string, details?: string) => void;
   onStorageStatusUpdate: (st: ExternalStorageStatus) => void;
   onNotify: (msg: string) => void;
 }
@@ -515,6 +516,7 @@ export function StudyContentView({
   selectedAiModelId,
   freeAiKeys,
   onRecordCompletedTask,
+  onSubmitBookRequest,
   onStorageStatusUpdate,
   onNotify,
 }: Props) {
@@ -528,6 +530,9 @@ export function StudyContentView({
   const [studyReferences, setStudyReferences] = useState<WebReference[]>([]);
   const [webSearchEnabled, setWebSearchEnabled] = useState(true);
   const [viewMode, setViewMode] = useState<'formatted' | 'edit'>('formatted');
+  const [reqBookInput, setReqBookInput] = useState('');
+  const [reqDetailsInput, setReqDetailsInput] = useState('');
+  const [reqSavedBanner, setReqSavedBanner] = useState(false);
   const [usedModelLabel, setUsedModelLabel] = useState('');
   const [savedDrivePath, setSavedDrivePath] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -829,6 +834,68 @@ export function StudyContentView({
           </p>
         </div>
       </div>
+
+      {/* Request Book Name or Content Form (Deposits directly to Admin Panel) */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!reqBookInput.trim()) return;
+          onSubmitBookRequest(reqBookInput.trim(), reqDetailsInput.trim());
+          setReqBookInput('');
+          setReqDetailsInput('');
+          setReqSavedBanner(true);
+          setTimeout(() => setReqSavedBanner(false), 4000);
+        }}
+        className="rounded-3xl border-2 border-emerald-300 bg-gradient-to-r from-[#ECFDF5] via-white to-[#F0F9FF] p-4 sm:p-5 shadow-sm space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 font-bangla">
+            <BookOpen className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span>
+              {uiLang === 'bn'
+                ? 'আপনার পছন্দের বইয়ের নাম বা কনটেন্ট লিখে জমা দিন (Admin Panel-এ জমা হবে)'
+                : 'Write Your Book Name That You Want or Content That You Want'}
+            </span>
+          </div>
+          {reqSavedBanner && (
+            <span className="text-xs font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full">
+              ✓ Deposited to Admin Panel
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+          <input
+            type="text"
+            required
+            value={reqBookInput}
+            onChange={(e) => setReqBookInput(e.target.value)}
+            placeholder={
+              uiLang === 'bn'
+                ? 'বইয়ের নাম বা কনটেন্টের বিষয় লিখুন...'
+                : 'Write your book name or content topic...'
+            }
+            className="md:col-span-5 rounded-xl bg-white border border-[#D8D4C8] px-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+          />
+          <input
+            type="text"
+            value={reqDetailsInput}
+            onChange={(e) => setReqDetailsInput(e.target.value)}
+            placeholder={
+              uiLang === 'bn'
+                ? 'অতিরিক্ত বিবরণ (ঐচ্ছিক)...'
+                : 'Additional details / notes (optional)...'
+            }
+            className="md:col-span-5 rounded-xl bg-white border border-[#D8D4C8] px-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+          />
+          <button
+            type="submit"
+            style={{ backgroundColor: '#059669', color: '#ffffff' }}
+            className="md:col-span-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2 transition shadow-xs"
+          >
+            Submit
+          </button>
+        </div>
+      </form>
 
       {/* 6 Study Material Format Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">

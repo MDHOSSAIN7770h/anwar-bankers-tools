@@ -16,6 +16,7 @@ import {
   SavedCompletedTask,
   ServiceTicket,
   SocialMediaButtonEntry,
+  StudyBookRequestItem,
   TrainingRecordItem,
   WorkflowRun,
 } from '../types/banking';
@@ -68,6 +69,7 @@ export interface PersistedBankingState {
   trainingRecords?: TrainingRecordItem[];
   onlineSkillJobs?: OnlineSkillJob[];
   socialMediaButtons?: SocialMediaButtonEntry[];
+  studyBookRequests?: StudyBookRequestItem[];
 }
 
 const STATIC_FALLBACK_STATE_KEY = 'aegisdesk_static_state_v1';

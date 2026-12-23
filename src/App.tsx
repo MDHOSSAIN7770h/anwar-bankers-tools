@@ -56,6 +56,7 @@ import {
   SavedCompletedTask,
   ServiceTicket,
   SocialMediaButtonEntry,
+  StudyBookRequestItem,
   TrainingRecordItem,
   WorkflowRun,
 } from './types/banking';
@@ -82,6 +83,7 @@ import { ToolsSuiteView } from './components/ToolsSuiteView';
 import { StudyContentView } from './components/StudyContentView';
 import { DashboardView } from './components/DashboardView';
 import { AdminJobsManagerView } from './components/AdminJobsManagerView';
+import { AdminStudyRequestsView } from './components/AdminStudyRequestsView';
 import { GeneratedSocialButtonsStrip } from './components/SocialMediaBar';
 import { DEFAULT_GUARDRAIL_POLICY, evaluateGuardrails } from './engine/guardrails';
 import { appendAuditEntry, exportAuditAsCsv, verifyAuditChain } from './engine/auditLedger';
@@ -126,6 +128,7 @@ const STORAGE_KEY_AI_MODEL = 'aegisdesk_free_ai_model_v1';
 const STORAGE_KEY_VOICE = 'aegisdesk_voice_v1';
 const STORAGE_KEY_LANG = 'aegisdesk_lang_v1';
 const STORAGE_KEY_ADMIN = 'aegisdesk_admin_unlocked_v1';
+const STORAGE_KEY_BOOK_REQUESTS = 'aegisdesk_book_requests_v1';
 const PORTAL_SESSION_KEY = 'anwar_ai_remember_user_v1';
 const PORTAL_COOKIE_KEY = 'anwar_ai_session_v1';
 const ADMIN_PASS_SHA256 = 'f1866337682d4bea4e61bcf33f2a2f3d4acd27c32145778ec1c12ade39188611';
@@ -407,6 +410,16 @@ export default function App() {
   const [trainingRecords, setTrainingRecords] = useState<TrainingRecordItem[]>(INITIAL_TRAINING_RECORDS);
   const [onlineSkillJobs, setOnlineSkillJobs] = useState<OnlineSkillJob[]>(INITIAL_ONLINE_SKILL_JOBS);
   const [socialMediaButtons, setSocialMediaButtons] = useState<SocialMediaButtonEntry[]>([]);
+  const [studyBookRequests, setStudyBookRequests] = useState<StudyBookRequestItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_BOOK_REQUESTS);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [sidebarBookInput, setSidebarBookInput] = useState('');
+  const [sidebarBookSaved, setSidebarBookSaved] = useState(false);
 
   const [hitlQueue, setHitlQueue] = useState<HitlQueueItem[]>(INITIAL_HITL_QUEUE);
   const [highlightedHitlId, setHighlightedHitlId] = useState<string | null>(null);
@@ -468,6 +481,7 @@ export default function App() {
         if (Array.isArray(disk.state.trainingRecords)) setTrainingRecords(disk.state.trainingRecords);
         if (Array.isArray(disk.state.onlineSkillJobs)) setOnlineSkillJobs(disk.state.onlineSkillJobs);
         if (Array.isArray(disk.state.socialMediaButtons)) setSocialMediaButtons(disk.state.socialMediaButtons);
+        if (Array.isArray(disk.state.studyBookRequests)) setStudyBookRequests(disk.state.studyBookRequests);
         if (Array.isArray(disk.state.hitlQueue)) setHitlQueue(disk.state.hitlQueue);
         if (Array.isArray(disk.state.recentRuns)) setRecentRuns(disk.state.recentRuns);
       }
@@ -557,9 +571,18 @@ export default function App() {
     trainingRecords,
     onlineSkillJobs,
     socialMediaButtons,
+    studyBookRequests,
     hitlQueue,
     recentRuns,
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_BOOK_REQUESTS, JSON.stringify(studyBookRequests));
+    } catch {
+      // ignore storage errors
+    }
+  }, [studyBookRequests]);
 
   // Auto-persist every banking desk state update atomically to Drive E:\AegisDesk-Data\
   useEffect(() => {
@@ -589,9 +612,58 @@ export default function App() {
     trainingRecords,
     onlineSkillJobs,
     socialMediaButtons,
+    studyBookRequests,
     hitlQueue,
     recentRuns,
   ]);
+
+  const handleSubmitBookRequest = (bookOrContentName: string, details = '') => {
+    const cleanName = bookOrContentName.trim();
+    if (!cleanName) return;
+    let requester = officerName || 'User';
+    try {
+      const rawUser = localStorage.getItem(PORTAL_SESSION_KEY);
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser);
+        if (parsed?.name || parsed?.email) {
+          requester = parsed.email ? `${parsed.name || ''} (${parsed.email})`.trim() : parsed.name;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    const newItem: StudyBookRequestItem = {
+      id: `REQ-${Date.now().toString().slice(-5)}`,
+      bookOrContentName: cleanName,
+      details: details.trim(),
+      requestedBy: requester,
+      status: 'Pending',
+      submittedAt: new Date().toLocaleString([], {
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+    setStudyBookRequests((prev) => [newItem, ...prev]);
+    recordAudit({
+      actorType: 'HUMAN_OFFICER',
+      actorName: requester,
+      actorRole: 'User',
+      category: 'governance',
+      action: `Submitted Book / Content Request to Admin Panel: "${cleanName}"`,
+      promptOrTrigger: 'Study Content Request Form',
+      toolCall: 'study_requests.deposit_admin()',
+      dataSources: ['Study Content Form'],
+      rulesApplied: ['ADMIN-INBOX-DEPOSIT'],
+      outcome: 'LOGGED',
+    });
+    showToast(
+      uiLang === 'bn'
+        ? `✅ "${cleanName}" অ্যাডমিন প্যানেলে জমা হয়েছে!`
+        : `✅ Deposited "${cleanName}" to Admin Panel!`
+    );
+  };
 
   // Save ANY completed AI task (from Command Desk, 5 Desks, or all 15 Tools) one-by-one onto Home Page & Drive E:\
   const handleRecordCompletedTask = (
@@ -1500,6 +1572,14 @@ export default function App() {
       icon: Briefcase,
       badge: onlineSkillJobs.filter((j) => j.status !== 'Closed').length,
     },
+    {
+      id: 'admin-study-requests',
+      label: uiLang === 'bn' ? 'বই ও কনটেন্ট রিকোয়েস্ট' : 'Book / Content Requests',
+      shortLabel: 'Requests',
+      group: 'gov',
+      icon: BookOpen,
+      badge: studyBookRequests.filter((r) => r.status === 'Pending').length,
+    },
   ];
 
   const dashboardMenuItems: {
@@ -1523,7 +1603,7 @@ export default function App() {
   };
 
   const isAdminProtectedSection = (sec: NavSection) =>
-    sec === 'hitl' || sec === 'audit' || sec === 'guardrails' || sec === 'admin-jobs';
+    sec === 'hitl' || sec === 'audit' || sec === 'guardrails' || sec === 'admin-jobs' || sec === 'admin-study-requests';
 
   const navigateTo = (sec: NavSection) => {
     if (isAdminProtectedSection(sec) && !adminUnlocked) {
@@ -1808,6 +1888,45 @@ export default function App() {
             </span>
           </button>
 
+          {/* INLINE FORM RIGHT UNDER STUDY CONTENT BUTTON (DEPOSITS TO ADMIN PANEL) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!sidebarBookInput.trim()) return;
+              handleSubmitBookRequest(sidebarBookInput.trim());
+              setSidebarBookInput('');
+              setSidebarBookSaved(true);
+              setTimeout(() => setSidebarBookSaved(false), 3500);
+            }}
+            className="rounded-2xl border border-emerald-300 bg-emerald-50/60 p-3 space-y-2 shadow-2xs"
+          >
+            <label className="block text-[12px] font-bold text-emerald-950 leading-snug font-bangla">
+              {uiLang === 'bn'
+                ? 'পছন্দের বই বা কনটেন্ট লিখে জমা দিন:'
+                : 'Write your book name or content that you want:'}
+            </label>
+            <input
+              type="text"
+              required
+              value={sidebarBookInput}
+              onChange={(e) => setSidebarBookInput(e.target.value)}
+              placeholder={uiLang === 'bn' ? 'বইয়ের নাম বা কনটেন্ট...' : 'Book name or content...'}
+              className="w-full rounded-xl bg-white border border-emerald-200 px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="submit"
+                style={{ backgroundColor: '#059669', color: '#ffffff' }}
+                className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-bold py-1.5 px-3 transition shadow-2xs"
+              >
+                Submit
+              </button>
+              {sidebarBookSaved && (
+                <span className="text-[11px] font-bold text-emerald-800 whitespace-nowrap">✓ Sent!</span>
+              )}
+            </div>
+          </form>
+
           {/* 4. TOOLS (15) BUTTON WITH MATCHING ALIGNED DROPDOWN LIST */}
           <div>
             <button
@@ -2039,6 +2158,40 @@ export default function App() {
                   <span className="truncate">{uiLang === 'bn' ? 'স্টাডি কনটেন্ট' : 'STUDY CONTENT'}</span>
                 </span>
               </button>
+
+              {/* Mobile Inline Form Under STUDY CONTENT */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!sidebarBookInput.trim()) return;
+                  handleSubmitBookRequest(sidebarBookInput.trim());
+                  setSidebarBookInput('');
+                  setSidebarBookSaved(true);
+                  setTimeout(() => setSidebarBookSaved(false), 3500);
+                }}
+                className="rounded-2xl border border-emerald-300 bg-emerald-50/60 p-3 space-y-2"
+              >
+                <label className="block text-[12px] font-bold text-emerald-950 font-bangla">
+                  {uiLang === 'bn'
+                    ? 'পছন্দের বই বা কনটেন্ট লিখে জমা দিন:'
+                    : 'Write your book name or content that you want:'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={sidebarBookInput}
+                  onChange={(e) => setSidebarBookInput(e.target.value)}
+                  placeholder={uiLang === 'bn' ? 'বইয়ের নাম বা কনটেন্ট...' : 'Book name or content...'}
+                  className="w-full rounded-xl bg-white border border-emerald-200 px-3 py-2 text-[13px] text-slate-900"
+                />
+                <button
+                  type="submit"
+                  style={{ backgroundColor: '#059669', color: '#ffffff' }}
+                  className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-bold py-1.5 px-3 transition"
+                >
+                  Submit
+                </button>
+              </form>
 
               {/* Mobile / Tablet Slide-Over TOOLS Dropdown */}
               <div>
@@ -2398,6 +2551,14 @@ export default function App() {
             />
           )}
 
+          {section === 'admin-study-requests' && (
+            <AdminStudyRequestsView
+              requests={studyBookRequests}
+              onChangeRequests={setStudyBookRequests}
+              onNotify={showToast}
+            />
+          )}
+
           {section === 'kyc' && (
             <KycDeskView
               cases={kycCases}
@@ -2456,6 +2617,7 @@ export default function App() {
               selectedAiModelId={selectedAiModelId}
               freeAiKeys={freeAiKeys}
               onRecordCompletedTask={handleRecordCompletedTask}
+              onSubmitBookRequest={handleSubmitBookRequest}
               onStorageStatusUpdate={(st) => setStorageStatus(st)}
               onNotify={showToast}
             />

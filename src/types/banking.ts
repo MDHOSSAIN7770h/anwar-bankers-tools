@@ -12,6 +12,7 @@ export type NavSection =
   | 'audit'
   | 'guardrails'
   | 'admin-jobs'
+  | 'admin-study-requests'
   | 'tools'
   | 'study';
 
@@ -51,6 +52,15 @@ export interface OnlineSkillJob {
   status: 'Open' | 'Urgent' | 'Closed';
   postedAt: string;
   updatedBy: string;
+}
+
+export interface StudyBookRequestItem {
+  id: string;
+  bookOrContentName: string;
+  details: string;
+  requestedBy: string;
+  status: 'Pending' | 'Reviewed' | 'Fulfilled';
+  submittedAt: string;
 }
 
 export type SocialPlatformId = 'facebook' | 'youtube' | 'twitter' | 'whatsapp' | 'telegram';
