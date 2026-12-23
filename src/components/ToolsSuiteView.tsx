@@ -1293,14 +1293,25 @@ export function ToolsSuiteView({
                   {` • ${bbCirculars.length} circulars cached on Drive E:\\`}
                 </p>
               </div>
-              <button
-                disabled={bbLoading}
-                onClick={loadBbCirculars}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${bbLoading ? 'animate-spin' : ''}`} />
-                {bbLoading ? 'Checking bb.org.bd...' : 'Check Latest Updates (bb.org.bd)'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href="https://www.bb.org.bd/en/index.php/mediaroom/circular"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  BB CIRCULAR
+                </a>
+                <button
+                  disabled={bbLoading}
+                  onClick={loadBbCirculars}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${bbLoading ? 'animate-spin' : ''}`} />
+                  {bbLoading ? 'Checking bb.org.bd...' : 'Check Latest Updates (bb.org.bd)'}
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2">
