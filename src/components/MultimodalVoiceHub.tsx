@@ -999,6 +999,57 @@ export function MultimodalVoiceHub({
           </button>
         ))}
       </div>
+
+      {/* Business, Trading, Software & AI Automation Hub Buttons on Home Page */}
+      <div className="mt-3.5 pt-3.5 border-t border-[#E5E2D9]">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-orange-800 mb-2">
+          {uiLang === 'bn' ? 'বিজনেস, ট্রেডিং, সফটওয়্যার ও কোম্পানি AI অটোমেশন' : 'Business, Trading, Software & AI Automation'}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {[
+            {
+              label: 'COMMODITY TRADING',
+              style: 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300',
+              prompt: 'Act as a Senior Commodity Trading Strategist. Create a practical execution & risk-management guide for COMMODITY TRADING (Gold, Silver, Crude Oil, Copper, and Agro commodities): entry/exit structure, position sizing, margin rules, macro drivers, and daily checklist.',
+            },
+            {
+              label: 'ZERO TK BUSINESS',
+              style: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border-emerald-300',
+              prompt: 'Act as an Online Business Mentor. Build a complete step-by-step ZERO TK BUSINESS blueprint (zero initial capital startup): top 5 profitable zero-investment services/digital businesses, client acquisition script, free AI workflow tools, and 30-day revenue roadmap.',
+            },
+            {
+              label: 'EXPORT & IMPORT BUSINESS',
+              style: 'bg-sky-50 hover:bg-sky-100 text-sky-950 border-sky-300',
+              prompt: 'Act as an International Trade & Exim Specialist. Draft a complete EXPORT & IMPORT BUSINESS operational guide covering IRC/ERC licensing, HS Code lookup, Supplier/Buyer verification, LC vs TT/DP/DA payment terms, UCP 600 document checklist, customs clearance, and costing calculation.',
+            },
+            {
+              label: 'TECH BUSINESS',
+              style: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border-indigo-300',
+              prompt: 'Act as a Tech Startup Architect. Prepare a scalable TECH BUSINESS launch plan covering problem-solution validation, MVP tech stack, pricing tiers, B2B/B2C go-to-market strategy, AI integration advantage, and unit economics.',
+            },
+            {
+              label: 'SOFTWARE DEVELOPMENT & SELLING',
+              style: 'bg-purple-50 hover:bg-purple-100 text-purple-950 border-purple-300',
+              prompt: 'Act as a SaaS Product & Software Sales Director. Create a complete SOFTWARE DEVELOPMENT & SELLING playbook: high-demand niche software ideas for local & global clients, development lifecycle, licensing/subscription pricing models, demo pitch script, and recurring sales funnel.',
+            },
+            {
+              label: 'COMPANY AI & AUTOMATION',
+              style: 'bg-orange-50 hover:bg-orange-100 text-orange-950 border-orange-300',
+              prompt: 'Act as an Enterprise AI Automation Consultant. Design a full COMPANY AI & AUTOMATION transformation roadmap covering Sales/CRM bots, automated Accounting & MIS reporting, HR onboarding, Customer Support AI agents, and no-code workflow automation to cut operational costs by 50%.',
+            },
+          ].map((biz) => (
+            <button
+              key={biz.label}
+              type="button"
+              onClick={() => handleExecuteMultimodal(biz.prompt)}
+              className={`px-3.5 py-2.5 rounded-xl text-xs font-extrabold border shadow-2xs text-left flex items-center justify-between gap-2 transition ${biz.style}`}
+            >
+              <span>{biz.label}</span>
+              <Send className="w-3.5 h-3.5 shrink-0 opacity-75" />
+            </button>
+          ))}
+        </div>
+      </div>
         </div>
       </div>
 
