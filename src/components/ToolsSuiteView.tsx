@@ -58,6 +58,7 @@ import {
   FREE_AI_MODEL_CATALOG,
   FreeAiApiKeys,
   FreeAiModelOption,
+  stripUnwantedSymbols,
 } from '../engine/freeAiModels';
 import {
   MultimodalAttachment,
@@ -558,7 +559,12 @@ export function ToolsSuiteView({
         ? `${contentTitle.trim() ? `DOCUMENT TITLE / TOPIC: ${contentTitle.trim()}\n` : ''}DOCUMENT TYPE: ${contentDocType}\nTARGET LENGTH: ${contentLength}\n${contentAudience.trim() ? `TARGET AUDIENCE: ${contentAudience.trim()}\n` : ''}`
         : '';
 
-    const fullInstruction = `${toolInstructions[activeTool]}\n\n${contentMetaBlock}USER KEYWORDS / CONTENT DETAILS:\n${
+    const isExcelTool = activeTool === 'excel-all-tasks' || activeTool === 'excel-checking';
+    const plainTextRule = isExcelTool
+      ? 'FORMAT RULE: Write clean plain text without Markdown symbols like #, ##, *, **, -, bullet points, ---, or backticks (only use * or = inside Excel formula strings).'
+      : 'FORMAT RULE: Write ONLY clean natural plain text. NEVER use symbols like #, ##, *, **, -, bullet points, ---, or backticks.';
+
+    const fullInstruction = `${toolInstructions[activeTool]}\n${plainTextRule}\n\n${contentMetaBlock}USER KEYWORDS / CONTENT DETAILS:\n${
       promptInput || generatedText || contentTitle
     }${excelContext}`;
 
@@ -575,17 +581,22 @@ export function ToolsSuiteView({
     setBusy(false);
 
     if (res.ok && res.result) {
+      const cleanOutput = stripUnwantedSymbols(res.result.deliverableContent, isExcelTool);
+      const cleanTitle = stripUnwantedSymbols(
+        res.result.deliverableTitle || `${meta.labelEn} — ${res.result.entityName}`,
+        isExcelTool,
+      );
       if (res.status) onStorageStatusUpdate(res.status);
-      setGeneratedText(res.result.deliverableContent);
+      setGeneratedText(cleanOutput);
       setSavedPath(res.result.deliverablePath ?? null);
       onRecordCompletedTask({
         sourceLabel: `Tool #${meta.number}: ${meta.labelEn}`,
         sourceType: 'tool',
-        title: res.result.deliverableTitle || `${meta.labelEn} — ${res.result.entityName}`,
+        title: cleanTitle,
         entityName: res.result.entityName,
         aiModel: res.result.usedModel,
         instruction: promptInput || meta.labelEn,
-        outputText: res.result.deliverableContent,
+        outputText: cleanOutput,
         savedDrivePath: res.result.deliverablePath,
       });
       onNotify(`✅ ${meta.labelEn} completed & saved to Home Page + Drive E:\\`);

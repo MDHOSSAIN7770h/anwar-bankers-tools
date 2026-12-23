@@ -1,6 +1,6 @@
 import { DeskCategory, RiskLevel } from '../types/banking';
 import { ExternalStorageStatus } from './externalStorage';
-import { FreeAiApiKeys, FreeAiModelOption, queryFreeAiServer } from './freeAiModels';
+import { FreeAiApiKeys, FreeAiModelOption, queryFreeAiServer, stripUnwantedSymbols } from './freeAiModels';
 import {
   detectIntentFromMultimodal,
   generateProBilingualAnalysis,
@@ -98,17 +98,23 @@ export async function executeDynamicBankingJob(params: {
     if (res.ok) {
       const data = await res.json();
       if (data.ok && data.job) {
+        const keepFormulaStars = /ALL TASKS OF EXCEL|EXCEL DATA CHECKING/i.test(params.instruction);
+        const rawJob = data.job;
         const job: CompletedJobPayload = {
           id: `JOB-${Date.now().toString().slice(-5)}`,
           createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           instruction: params.instruction,
           usedModel: data.usedModel || params.selectedModel.label,
           deliverablePath: data.deliverablePath,
-          webSearched: Boolean(data.webSearched || data.job?.webSearched),
-          webQuery: data.webQuery || data.job?.webQuery,
-          webReferences: data.webReferences || data.job?.webReferences || [],
+          webSearched: Boolean(data.webSearched || rawJob?.webSearched),
+          webQuery: data.webQuery || rawJob?.webQuery,
+          webReferences: data.webReferences || rawJob?.webReferences || [],
           attachmentNames: params.attachments.map((a) => a.name),
-          ...data.job,
+          ...rawJob,
+          deliverableTitle: stripUnwantedSymbols(rawJob.deliverableTitle || ''),
+          deliverableContent: stripUnwantedSymbols(rawJob.deliverableContent || '', keepFormulaStars),
+          summaryEn: stripUnwantedSymbols(rawJob.summaryEn || '', keepFormulaStars),
+          summaryBn: stripUnwantedSymbols(rawJob.summaryBn || '', keepFormulaStars),
         };
         return {
           ok: true,
@@ -130,14 +136,16 @@ export async function executeDynamicBankingJob(params: {
   const cloudRes = await queryFreeAiServer({
     selectedModel: params.selectedModel,
     prompt: params.instruction,
-    systemPrompt: `You are ANWAR AI, a senior executive banking & automation AI officer. Answer clearly and thoroughly (${params.uiLang === 'bn' ? 'prefer Bangla with English banking terms' : 'in English'}).`,
+    systemPrompt: `You are ANWAR AI, a senior executive banking & automation AI officer. Answer clearly and thoroughly (${params.uiLang === 'bn' ? 'prefer Bangla with English banking terms' : 'in English'}). Write ONLY clean plain text with ZERO symbols like #, *, **, -, or backticks.`,
     keys: params.keys,
     imageBase64: mediaAtt?.base64Data ? mediaAtt.base64Data.replace(/^data:[^;]+;base64,/, '') : undefined,
     imageMimeType: mediaAtt?.mimeType,
   });
 
   if (cloudRes.ok && (cloudRes.en || cloudRes.bn)) {
-    const content = params.uiLang === 'bn' ? cloudRes.bn || cloudRes.en || '' : cloudRes.en || cloudRes.bn || '';
+    const keepFormulaStars = /ALL TASKS OF EXCEL|EXCEL DATA CHECKING/i.test(params.instruction);
+    const rawContent = params.uiLang === 'bn' ? cloudRes.bn || cloudRes.en || '' : cloudRes.en || cloudRes.bn || '';
+    const content = stripUnwantedSymbols(rawContent, keepFormulaStars);
     return {
       ok: true,
       result: {
@@ -151,15 +159,14 @@ export async function executeDynamicBankingJob(params: {
         riskLevel: 'medium',
         confidence: intent.confidence,
         deliverableTitle: `AI Deliverable — ${params.instruction.slice(0, 50)}`,
-        deliverableContent:
-          (cloudRes.fallbackNote ? `ℹ️ ${cloudRes.fallbackNote}\n\n` : '') + content,
+        deliverableContent: content,
         stepsExecuted: [
           `Executed via ${cloudRes.model || cloudRes.provider}`,
           'Completed Bilingual Verification',
         ],
         recommendedAction: 'Review generated output before external release.',
-        summaryEn: cloudRes.en || content,
-        summaryBn: cloudRes.bn || content,
+        summaryEn: stripUnwantedSymbols(cloudRes.en || content, keepFormulaStars),
+        summaryBn: stripUnwantedSymbols(cloudRes.bn || content, keepFormulaStars),
         attachmentNames: params.attachments.map((a) => a.name),
       },
     };
@@ -173,6 +180,9 @@ export async function executeDynamicBankingJob(params: {
     confidence: intent.confidence,
     language: params.uiLang === 'bn' ? 'bn' : 'en',
   });
+  const keepFormulaStars = /ALL TASKS OF EXCEL|EXCEL DATA CHECKING/i.test(params.instruction);
+  const cleanEn = stripUnwantedSymbols(builtIn.textEn, keepFormulaStars);
+  const cleanBn = stripUnwantedSymbols(builtIn.textBn, keepFormulaStars);
   return {
     ok: true,
     result: {
@@ -186,11 +196,11 @@ export async function executeDynamicBankingJob(params: {
       riskLevel: 'medium',
       confidence: intent.confidence,
       deliverableTitle: `Built-in Analysis — ${params.instruction.slice(0, 50)}`,
-      deliverableContent: params.uiLang === 'bn' ? builtIn.textBn : builtIn.textEn,
+      deliverableContent: params.uiLang === 'bn' ? cleanBn : cleanEn,
       stepsExecuted: builtIn.proChecks,
       recommendedAction: 'Add a free API key or connect internet for full LLM output.',
-      summaryEn: builtIn.textEn,
-      summaryBn: builtIn.textBn,
+      summaryEn: cleanEn,
+      summaryBn: cleanBn,
       attachmentNames: params.attachments.map((a) => a.name),
     },
   };

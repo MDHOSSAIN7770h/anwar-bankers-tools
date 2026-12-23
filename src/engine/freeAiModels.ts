@@ -300,14 +300,46 @@ export async function discoverFreeAiServers(): Promise<FreeAiServerDiscovery> {
   }
 }
 
+export function stripUnwantedSymbols(raw: string, preserveExcelFormulas = false): string {
+  if (!raw) return '';
+  let text = String(raw);
+  text = text.replace(/```[a-zA-Z0-9_-]*\r?\n?/g, '').replace(/```/g, '');
+  text = text.replace(/`([^`\n]+)`/g, '$1').replace(/`/g, '');
+  const lines = text.split(/\r?\n/).map((line) => {
+    const trimmed = line.trim();
+    if (preserveExcelFormulas && /^=/.test(trimmed)) {
+      return line;
+    }
+    if (/^[-_*=]{3,}\s*$/.test(trimmed)) {
+      return '';
+    }
+    let cleaned = line;
+    cleaned = cleaned.replace(/^\s*#{1,6}\s*/g, '');
+    cleaned = cleaned.replace(/\s+#{2,6}\s+/g, ' ');
+    cleaned = cleaned.replace(/^\s*[-*+•▪▫◦]+\s+/g, '');
+    cleaned = cleaned.replace(/^\s*>+\s?/g, '');
+    cleaned = cleaned.replace(/\*\*\*([^*]+)\*\*\*/g, '$1');
+    cleaned = cleaned.replace(/\*\*([^*]+)\*\*/g, '$1');
+    cleaned = cleaned.replace(/\*([^*\n]+)\*/g, '$1');
+    cleaned = cleaned.replace(/__([^_]+)__/g, '$1');
+    cleaned = cleaned.replace(/\*/g, '');
+    if (/^\|[\s|:-]+\|$/.test(cleaned.trim())) {
+      return '';
+    }
+    return cleaned.trimEnd();
+  });
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 function splitBilingualResponse(raw: string): { en: string; bn: string } {
   const txt = String(raw || '').trim();
   const bnMatch = txt.match(/(?:\n|\r|^)(?:BN|বাংলা)[:\s-]+([\s\S]+)/i);
   const enMatch = txt.match(/EN[:\s-]+([\s\S]*?)(?=(?:\n|\r)(?:BN|বাংলা)[:\s-]|$)/i);
   if (enMatch && bnMatch) {
-    return { en: enMatch[1].trim(), bn: bnMatch[1].trim() };
+    return { en: stripUnwantedSymbols(enMatch[1].trim()), bn: stripUnwantedSymbols(bnMatch[1].trim()) };
   }
-  return { en: txt, bn: txt };
+  const clean = stripUnwantedSymbols(txt);
+  return { en: clean, bn: clean };
 }
 
 async function callBrowserOpenAi(
@@ -359,9 +391,10 @@ async function runBrowserUnlimitedAiCascade(params: {
   fallbackNote?: string | null;
   error?: string;
 }> {
-  const sys =
+  const baseSys =
     params.systemPrompt ||
     'You are ANWAR AI, a helpful bilingual (English and Bangla) banking & AI automation assistant.';
+  const sys = `${baseSys} STRICT OUTPUT RULE: Write pure, clean, natural document text ONLY. Do NOT use Markdown or unwanted symbols like #, ##, ###, *, **, -, bullet symbols, ---, or backticks. Use clean plain headings and normal paragraphs or numbered steps (1., 2., 3.).`;
   const { keys } = params;
 
   type CandidateFn = () => Promise<{ content: string; provider: string; model: string }>;
@@ -547,7 +580,13 @@ export async function queryFreeAiServer(params: {
     });
     if (res.ok) {
       const json = await res.json();
-      if (json.ok) return json;
+      if (json.ok) {
+        return {
+          ...json,
+          en: json.en ? stripUnwantedSymbols(json.en) : json.en,
+          bn: json.bn ? stripUnwantedSymbols(json.bn) : json.bn,
+        };
+      }
     }
   } catch {
     // Fall through to direct browser multi-AI cascade (GitHub Pages / Static / Mobile)
