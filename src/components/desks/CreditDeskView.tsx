@@ -215,7 +215,7 @@ export function CreditDeskView({
                 <Activity className="w-3.5 h-3.5 text-amber-700" />
                 3. Post-Closing Portfolio & Covenant Monitor
               </h3>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div className="rounded-xl bg-[#F4F2EC] border border-[#E5E2D9] p-2.5 text-center">
                   <div className="text-[10px] text-slate-600">Live DSCR</div>
                   <div

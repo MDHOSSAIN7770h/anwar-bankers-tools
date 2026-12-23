@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard,
   UserCheck,
@@ -79,11 +79,21 @@ import {
   INITIAL_SERVICE_TICKETS,
 } from './data/mockBankingData';
 import { BANKER_TOOLS_CATALOG } from './data/toolsCatalog';
-import { ToolsSuiteView } from './components/ToolsSuiteView';
-import { StudyContentView } from './components/StudyContentView';
-import { DashboardView } from './components/DashboardView';
-import { AdminJobsManagerView } from './components/AdminJobsManagerView';
-import { AdminStudyRequestsView } from './components/AdminStudyRequestsView';
+const ToolsSuiteView = lazy(() =>
+  import('./components/ToolsSuiteView').then((m) => ({ default: m.ToolsSuiteView }))
+);
+const StudyContentView = lazy(() =>
+  import('./components/StudyContentView').then((m) => ({ default: m.StudyContentView }))
+);
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const AdminJobsManagerView = lazy(() =>
+  import('./components/AdminJobsManagerView').then((m) => ({ default: m.AdminJobsManagerView }))
+);
+const AdminStudyRequestsView = lazy(() =>
+  import('./components/AdminStudyRequestsView').then((m) => ({ default: m.AdminStudyRequestsView }))
+);
 import { GeneratedSocialButtonsStrip } from './components/SocialMediaBar';
 import { DEFAULT_GUARDRAIL_POLICY, evaluateGuardrails } from './engine/guardrails';
 import { appendAuditEntry, exportAuditAsCsv, verifyAuditChain } from './engine/auditLedger';
@@ -112,15 +122,33 @@ import {
 } from './engine/freeAiModels';
 import { CompletedJobPayload } from './engine/dynamicJobExecutor';
 import { OverviewDashboard } from './components/OverviewDashboard';
-import { KycDeskView } from './components/desks/KycDeskView';
-import { CreditDeskView } from './components/desks/CreditDeskView';
-import { ServiceDeskView } from './components/desks/ServiceDeskView';
-import { AmlDeskView } from './components/desks/AmlDeskView';
-import { BackOfficeDeskView } from './components/desks/BackOfficeDeskView';
-import { HitlQueueView } from './components/HitlQueueView';
-import { AuditTrailView } from './components/AuditTrailView';
-import { GuardrailsView } from './components/GuardrailsView';
-import { WorkflowRunnerDrawer } from './components/WorkflowRunnerDrawer';
+const KycDeskView = lazy(() =>
+  import('./components/desks/KycDeskView').then((m) => ({ default: m.KycDeskView }))
+);
+const CreditDeskView = lazy(() =>
+  import('./components/desks/CreditDeskView').then((m) => ({ default: m.CreditDeskView }))
+);
+const ServiceDeskView = lazy(() =>
+  import('./components/desks/ServiceDeskView').then((m) => ({ default: m.ServiceDeskView }))
+);
+const AmlDeskView = lazy(() =>
+  import('./components/desks/AmlDeskView').then((m) => ({ default: m.AmlDeskView }))
+);
+const BackOfficeDeskView = lazy(() =>
+  import('./components/desks/BackOfficeDeskView').then((m) => ({ default: m.BackOfficeDeskView }))
+);
+const HitlQueueView = lazy(() =>
+  import('./components/HitlQueueView').then((m) => ({ default: m.HitlQueueView }))
+);
+const AuditTrailView = lazy(() =>
+  import('./components/AuditTrailView').then((m) => ({ default: m.AuditTrailView }))
+);
+const GuardrailsView = lazy(() =>
+  import('./components/GuardrailsView').then((m) => ({ default: m.GuardrailsView }))
+);
+const WorkflowRunnerDrawer = lazy(() =>
+  import('./components/WorkflowRunnerDrawer').then((m) => ({ default: m.WorkflowRunnerDrawer }))
+);
 
 const STORAGE_KEY_POLICY = 'aegisdesk_policy_v1';
 const STORAGE_KEY_AI_KEYS = 'aegisdesk_free_ai_keys_v1';
@@ -283,6 +311,9 @@ export default function App() {
 
   const [section, setSection] = useState<NavSection>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [voiceDockCollapsed, setVoiceDockCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : true
+  );
   const [dashboardDropdownOpen, setDashboardDropdownOpen] = useState(true);
   const [dashboardSubPage, setDashboardSubPage] = useState<DashboardSubPage>('training-record');
   const [toolsDropdownOpen, setToolsDropdownOpen] = useState(true);
@@ -2499,7 +2530,17 @@ export default function App() {
         </header>
 
         {/* Scrollable Desk Workspace — Pro 20px Readable Body Scale */}
-        <main className="pro-body-20 flex-1 p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10 max-w-[1600px] w-full mx-auto">
+        <main className="pro-body-20 flex-1 min-w-0 p-3.5 sm:p-6 lg:p-8 pb-32 lg:pb-16 max-w-[1600px] w-full mx-auto">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-[#E5E2D9] bg-white p-8 text-center shadow-xs space-y-2">
+                <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto" />
+                <div className="text-sm font-semibold text-slate-600 font-bangla">
+                  {uiLang === 'bn' ? 'লোড হচ্ছে...' : 'Loading workspace module...'}
+                </div>
+              </div>
+            }
+          >
           {section === 'overview' && (
             <OverviewDashboard
               uiLang={uiLang}
@@ -2679,6 +2720,7 @@ export default function App() {
               onCreateBackup={handleCreateBackupOnDriveE}
             />
           )}
+          </Suspense>
           {/* Persistent Bottom Line Channel Bar on Every Page */}
           <footer className="mt-8 mb-16 lg:mb-2 pt-4 border-t border-[#E5E2D9]">
             <div className="rounded-xl bg-slate-900 text-white border border-slate-700 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm shadow-xs">
@@ -2738,7 +2780,7 @@ export default function App() {
               }`}
             >
               <Wrench className="w-5 h-5 mb-0.5" />
-              <span>{uiLang === 'bn' ? 'টুলস (১৫)' : 'Tools (15)'}</span>
+              <span>{uiLang === 'bn' ? 'টুলস (১৬)' : 'Tools (16)'}</span>
             </button>
 
             <button
@@ -2790,60 +2832,76 @@ export default function App() {
       </div>
 
       {/* Live Multi-Step Agent Workflow Trace Drawer */}
-      <WorkflowRunnerDrawer
-        run={activeRun}
-        confidenceThreshold={policy.minExtractionConfidence}
-        onClose={() => setActiveRun(null)}
-        onGoToHitl={(hitlId) => {
-          setActiveRun(null);
-          if (hitlId) setHighlightedHitlId(hitlId);
-          navigateTo('hitl');
-        }}
-      />
+      <Suspense fallback={null}>
+        <WorkflowRunnerDrawer
+          run={activeRun}
+          confidenceThreshold={policy.minExtractionConfidence}
+          onClose={() => setActiveRun(null)}
+          onGoToHitl={(hitlId) => {
+            setActiveRun(null);
+            if (hitlId) setHighlightedHitlId(hitlId);
+            navigateTo('hitl');
+          }}
+        />
+      </Suspense>
 
-      {/* Floating Dual Male & Female AI Avatar Command Dock (Visible across all 5 desks & governance tabs) */}
+      {/* Collapsible Floating Dual Male & Female AI Avatar Command Dock (Never blocks tool action buttons) */}
       {section !== 'overview' && (
-        <div className="fixed bottom-20 lg:bottom-6 right-4 z-40 flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur border border-[#DCD8CC] p-1.5 shadow-xl">
-          <button
-            onClick={() => handleFloatingMicCommand('female')}
-            className={`group flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full border transition ${
-              voiceConfig.gender === 'female'
-                ? 'bg-pink-50 border-pink-300'
-                : 'bg-transparent border-transparent hover:bg-[#F4F2EC]'
-            }`}
-            title="Give voice command to Female AI Avatar (Nusrat / Clara)"
-          >
-            <span className="w-9 h-9 rounded-full overflow-hidden border-2 border-emerald-600 shrink-0">
-              <img
-                src="./avatars/female-avatar-pro.jpg"
-                alt="Female AI Avatar"
-                className="w-full h-full object-cover object-top"
-              />
-            </span>
-            <span className={`text-[11px] font-bold text-slate-800 hidden sm:inline ${uiLang === 'bn' ? 'font-bangla' : ''}`}>
-              {uiLang === 'bn' ? 'নুসরাত 🎤' : 'Clara 🎤'}
-            </span>
-          </button>
+        <div className="fixed bottom-[76px] lg:bottom-4 right-3 z-30 flex items-center gap-1 rounded-full bg-white/95 backdrop-blur border border-[#DCD8CC] p-1 shadow-lg">
+          {!voiceDockCollapsed && (
+            <>
+              <button
+                onClick={() => handleFloatingMicCommand('female')}
+                className={`group flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full border transition ${
+                  voiceConfig.gender === 'female'
+                    ? 'bg-pink-50 border-pink-300'
+                    : 'bg-transparent border-transparent hover:bg-[#F4F2EC]'
+                }`}
+                title="Give voice command to Female AI Avatar (Nusrat / Clara)"
+              >
+                <span className="w-8 h-8 rounded-full overflow-hidden border-2 border-emerald-600 shrink-0">
+                  <img
+                    src="./avatars/female-avatar-pro.jpg"
+                    alt="Female AI Avatar"
+                    className="w-full h-full object-cover object-top"
+                  />
+                </span>
+                <span className={`text-[11px] font-bold text-slate-800 hidden sm:inline ${uiLang === 'bn' ? 'font-bangla' : ''}`}>
+                  {uiLang === 'bn' ? 'নুসরাত 🎤' : 'Clara 🎤'}
+                </span>
+              </button>
+
+              <button
+                onClick={() => handleFloatingMicCommand('male')}
+                className={`group flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full border transition ${
+                  voiceConfig.gender === 'male'
+                    ? 'bg-sky-50 border-sky-300'
+                    : 'bg-transparent border-transparent hover:bg-[#F4F2EC]'
+                }`}
+                title="Give voice command to Male AI Avatar (Arif / Marcus)"
+              >
+                <span className="w-8 h-8 rounded-full overflow-hidden border-2 border-emerald-600 shrink-0">
+                  <img
+                    src="./avatars/male-avatar-pro.jpg"
+                    alt="Male AI Avatar"
+                    className="w-full h-full object-cover object-top"
+                  />
+                </span>
+                <span className={`text-[11px] font-bold text-slate-800 hidden sm:inline ${uiLang === 'bn' ? 'font-bangla' : ''}`}>
+                  {uiLang === 'bn' ? 'আরিফ 🎤' : 'Marcus 🎤'}
+                </span>
+              </button>
+            </>
+          )}
 
           <button
-            onClick={() => handleFloatingMicCommand('male')}
-            className={`group flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full border transition ${
-              voiceConfig.gender === 'male'
-                ? 'bg-sky-50 border-sky-300'
-                : 'bg-transparent border-transparent hover:bg-[#F4F2EC]'
-            }`}
-            title="Give voice command to Male AI Avatar (Arif / Marcus)"
+            type="button"
+            onClick={() => setVoiceDockCollapsed((v) => !v)}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition"
+            title={voiceDockCollapsed ? 'Open Voice Avatars (Clara / Marcus)' : 'Minimize Voice Avatars'}
+            aria-label={voiceDockCollapsed ? 'Open Voice Avatars' : 'Minimize Voice Avatars'}
           >
-            <span className="w-9 h-9 rounded-full overflow-hidden border-2 border-emerald-600 shrink-0">
-              <img
-                src="./avatars/male-avatar-pro.jpg"
-                alt="Male AI Avatar"
-                className="w-full h-full object-cover object-top"
-              />
-            </span>
-            <span className={`text-[11px] font-bold text-slate-800 hidden sm:inline ${uiLang === 'bn' ? 'font-bangla' : ''}`}>
-              {uiLang === 'bn' ? 'আরিফ 🎤' : 'Marcus 🎤'}
-            </span>
+            <span>{voiceDockCollapsed ? '🎤 AI' : '×'}</span>
           </button>
         </div>
       )}

@@ -15,7 +15,13 @@
   html {
     overflow-x: clip;
     max-width: 100%;
+    scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
   }
 
   body {
@@ -64,6 +70,8 @@
   input[type="text"],
   input[type="number"],
   input[type="password"],
+  input[type="email"],
+  input[type="tel"],
   textarea,
   select {
     font-size: 16px;
@@ -72,8 +80,10 @@
   }
 
   button,
-  a {
+  a,
+  [role="button"] {
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   @media (min-width: 1024px) {
