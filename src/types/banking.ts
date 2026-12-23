@@ -76,7 +76,8 @@ export type BankerToolId =
   | 'client-data'
   | 'file-cabinet'
   | 'locker-management'
-  | 'audio-to-text';
+  | 'audio-to-text'
+  | 'content-writing';
 
 export interface ClientRecord {
   id: string;

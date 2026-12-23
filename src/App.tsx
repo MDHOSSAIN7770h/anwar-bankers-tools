@@ -31,6 +31,7 @@ import {
   ArrowLeft,
   PlayCircle,
   ExternalLink,
+  PenLine,
 } from 'lucide-react';
 import {
   AmlAlert,
@@ -1613,7 +1614,7 @@ export default function App() {
               <span className="flex items-center gap-3 truncate" style={{ color: '#ffffff' }}>
                 <Wrench className="w-5 h-5 shrink-0" style={{ color: '#fef3c7' }} />
                 <span className="truncate" style={{ color: '#ffffff' }}>
-                  {uiLang === 'bn' ? 'TOOLS (১৫টি টুলস)' : 'TOOLS (15)'}
+                  {uiLang === 'bn' ? 'TOOLS (১৬টি টুলস)' : 'TOOLS (16)'}
                 </span>
               </span>
               {toolsDropdownOpen ? (
@@ -1656,6 +1657,34 @@ export default function App() {
               </div>
             )}
           </div>
+
+          {/* 5. DEDICATED CONTENT WRITING BUTTON RIGHT UNDER TOOLS */}
+          <button
+            type="button"
+            onClick={() => openTool('content-writing')}
+            style={
+              section === 'tools' && activeTool === 'content-writing'
+                ? { backgroundColor: '#0f766e', color: '#ffffff' }
+                : undefined
+            }
+            className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl text-[19px] leading-snug font-bold transition border ${
+              section === 'tools' && activeTool === 'content-writing'
+                ? 'bg-gradient-to-r from-teal-700 to-emerald-600 text-white border-teal-700 shadow-sm btn-dark-contrast'
+                : 'bg-white text-slate-900 border-[#EAE7DF] hover:border-teal-500 hover:bg-teal-50/50 shadow-2xs'
+            } ${uiLang === 'bn' ? 'font-bangla' : ''}`}
+          >
+            <span
+              className="flex items-center gap-3 truncate"
+              style={section === 'tools' && activeTool === 'content-writing' ? { color: '#ffffff' } : undefined}
+            >
+              <PenLine
+                className={`w-5 h-5 shrink-0 ${
+                  section === 'tools' && activeTool === 'content-writing' ? 'text-white' : 'text-teal-700'
+                }`}
+              />
+              <span className="truncate">{uiLang === 'bn' ? 'CONTENT WRITING (কনটেন্ট)' : 'CONTENT WRITING'}</span>
+            </span>
+          </button>
         </nav>
 
         {/* Generated Social Media Quick Buttons (if user generated any) */}
@@ -1812,7 +1841,7 @@ export default function App() {
                 >
                   <span className="flex items-center gap-3" style={{ color: '#ffffff' }}>
                     <Wrench className="w-5 h-5 shrink-0" style={{ color: '#fef3c7' }} />
-                    <span style={{ color: '#ffffff' }}>{uiLang === 'bn' ? 'TOOLS (১৫টি টুলস)' : 'TOOLS (15)'}</span>
+                    <span style={{ color: '#ffffff' }}>{uiLang === 'bn' ? 'TOOLS (১৬টি টুলস)' : 'TOOLS (16)'}</span>
                   </span>
                   {toolsDropdownOpen ? (
                     <ChevronDown className="w-5 h-5 shrink-0" style={{ color: '#ffffff' }} />
@@ -1843,6 +1872,31 @@ export default function App() {
                   </div>
                 )}
               </div>
+
+              {/* Mobile Dedicated CONTENT WRITING Button right under TOOLS */}
+              <button
+                type="button"
+                onClick={() => openTool('content-writing')}
+                style={
+                  section === 'tools' && activeTool === 'content-writing'
+                    ? { backgroundColor: '#0f766e', color: '#ffffff' }
+                    : undefined
+                }
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-[18px] font-bold transition border ${
+                  section === 'tools' && activeTool === 'content-writing'
+                    ? 'bg-teal-700 text-white border-teal-700 btn-dark-contrast'
+                    : 'bg-white text-slate-900 border-[#EAE7DF] hover:bg-teal-50/50'
+                }`}
+              >
+                <span className="flex items-center gap-3 truncate">
+                  <PenLine
+                    className={`w-5 h-5 shrink-0 ${
+                      section === 'tools' && activeTool === 'content-writing' ? 'text-white' : 'text-teal-700'
+                    }`}
+                  />
+                  <span className="truncate">{uiLang === 'bn' ? 'CONTENT WRITING (কনটেন্ট)' : 'CONTENT WRITING'}</span>
+                </span>
+              </button>
             </div>
 
             {/* Mobile Drawer Generated Social Media Buttons */}

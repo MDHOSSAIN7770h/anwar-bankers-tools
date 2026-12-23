@@ -178,4 +178,15 @@ export const BANKER_TOOLS_CATALOG: BankerToolMeta[] = [
     placeholderBn: 'মাইকে কথা বলুন বা অডিও ফাইল দিন — চাইলে মিটিং মিনিটস বা অ্যাপ্লিকেশনে রূপান্তর করুন...',
     category: 'media',
   },
+  {
+    id: 'content-writing',
+    number: 16,
+    labelEn: 'Content Writing',
+    labelBn: '১৬. কনটেন্ট রাইটিং',
+    shortDescEn: 'Enter content details, upload a Picture/PDF/File, or speak via Voice Input — ANWAR AI writes the complete document.',
+    shortDescBn: 'কনটেন্ট রাইটিংয়ের বিস্তারিত দিন, ছবি/পিডিএফ আপলোড করুন বা ভয়েস ইনপুট দিন — এআই সম্পূর্ণ ডকুমেন্ট লিখে দেবে।',
+    placeholderEn: 'Write full details of your content (topic, key points, target audience, instructions) — or upload Picture/PDF or speak using Voice Input...',
+    placeholderBn: 'আপনি কী ধরনের কনটেন্ট ও কোন কোন বিষয় লিখতে চান তার বিস্তারিত লিখুন, অথবা ছবি/পিডিএফ আপলোড করুন বা ভয়েস ইনপুট ব্যবহার করুন...',
+    category: 'writing',
+  },
 ];

@@ -220,6 +220,12 @@ export function ToolsSuiteView({
   const [bbFilter, setBbFilter] = useState<'All' | LiveBbCircular['domainTag']>('All');
   const [bbSearch, setBbSearch] = useState('');
 
+  // Content Writing Studio options (Tool 16)
+  const [contentTitle, setContentTitle] = useState('');
+  const [contentDocType, setContentDocType] = useState('Article / Blog Post');
+  const [contentAudience, setContentAudience] = useState('');
+  const [contentLength, setContentLength] = useState('Medium (~600 words)');
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const excelInputRef = useRef<HTMLInputElement | null>(null);
@@ -511,8 +517,8 @@ export function ToolsSuiteView({
   // AI Runner for Text/Writing/OCR/Excel-Formula/Transcript-Formatting Tools
   const handleRunAiTool = async (customToolInstruction?: string) => {
     const promptInput = (customToolInstruction ?? keywords).trim();
-    if (!promptInput && attachments.length === 0 && !generatedText.trim()) {
-      onNotify('Enter keywords or upload a file/picture first.');
+    if (!promptInput && attachments.length === 0 && !generatedText.trim() && !(activeTool === 'content-writing' && contentTitle.trim())) {
+      onNotify('Enter content details/keywords or upload a Picture/PDF first.');
       return;
     }
 
@@ -540,14 +546,20 @@ export function ToolsSuiteView({
       'file-cabinet': `TOOL: FILE CABINET ORGANIZATION. Produce a structured filing index and document retention plan for the files stored on Drive E:\\AegisDesk-Data. ${langInstruction}`,
       'locker-management': `TOOL: SAFE-DEPOSIT LOCKER MANAGEMENT. Draft the requested formal Bank Locker Allotment Agreement, Overdue Rent Reminder Notice, or Vault Compliance Memo. ${langInstruction}`,
       'audio-to-text': `TOOL: AUDIO TRANSCRIPT FORMATTER. Clean up the transcribed speech and format it into structured Banking Meeting Minutes, Key Decisions, and Action Items. ${langInstruction}`,
+      'content-writing': `TOOL: PROFESSIONAL CONTENT WRITING & DOCUMENT GENERATOR. Write a complete, publication-ready ${contentDocType} document based on the user's title, detailed instructions, voice input, and/or uploaded Picture/PDF/file. Target Length: ${contentLength}. ${contentAudience.trim() ? `Target Audience: ${contentAudience.trim()}. ` : ''}Structure cleanly with Title, Engaging Introduction/Executive Summary, Well-Organized Headings & Body Sections, Actionable Takeaways, and Clear Conclusion. Tone: ${tone}. ${langInstruction}`,
     };
 
     const excelContext = excelSummary
       ? `\nLoaded Excel File: ${excelSummary.fileName}, Rows: ${excelSummary.rows.length}, Blanks: ${excelSummary.blankCells}, Duplicates: ${excelSummary.duplicateRows}, Sum: $${excelSummary.numericSum}.`
       : '';
 
-    const fullInstruction = `${toolInstructions[activeTool]}\n\nUSER KEYWORDS / CONTENT:\n${
-      promptInput || generatedText
+    const contentMetaBlock =
+      activeTool === 'content-writing'
+        ? `${contentTitle.trim() ? `DOCUMENT TITLE / TOPIC: ${contentTitle.trim()}\n` : ''}DOCUMENT TYPE: ${contentDocType}\nTARGET LENGTH: ${contentLength}\n${contentAudience.trim() ? `TARGET AUDIENCE: ${contentAudience.trim()}\n` : ''}`
+        : '';
+
+    const fullInstruction = `${toolInstructions[activeTool]}\n\n${contentMetaBlock}USER KEYWORDS / CONTENT DETAILS:\n${
+      promptInput || generatedText || contentTitle
     }${excelContext}`;
 
     const toolPsych = analyzeUserPsychology(promptInput || generatedText, 'Sir');
@@ -1955,9 +1967,13 @@ export function ToolsSuiteView({
               <FileText className="w-4 h-4 text-emerald-700" />
             )}
             <span>
-              {uiLang === 'bn'
-                ? 'মূল শব্দ, নির্দেশনা বা ছবি/ফাইল দিন (২০px টেক্সট বক্স)'
-                : 'Enter Keywords, Instructions, or Upload Picture / File'}
+              {activeTool === 'content-writing'
+                ? uiLang === 'bn'
+                  ? 'কনটেন্ট রাইটিং বক্স — বিস্তারিত লিখুন, ছবি/PDF আপলোড বা ভয়েস ইনপুট দিন'
+                  : 'Content Writing Box — Enter Details, Upload Picture / PDF, or Use Voice Input'
+                : uiLang === 'bn'
+                  ? 'মূল শব্দ, নির্দেশনা বা ছবি/ফাইল দিন (২০px টেক্সট বক্স)'
+                  : 'Enter Keywords, Instructions, or Upload Picture / File'}
             </span>
           </div>
 
@@ -2320,6 +2336,69 @@ export function ToolsSuiteView({
           </div>
         )}
 
+        {/* Content Writing Details Box (Tool 16) */}
+        {activeTool === 'content-writing' && (
+          <div className="rounded-2xl border border-teal-200 bg-teal-50/40 p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                {uiLang === 'bn' ? 'ডকুমেন্টের ধরন (Type)' : 'Document Type'}
+              </label>
+              <select
+                value={contentDocType}
+                onChange={(e) => setContentDocType(e.target.value)}
+                className="w-full rounded-xl bg-white border border-[#D8D4C8] px-2.5 py-2 text-xs font-semibold text-slate-900"
+              >
+                <option value="Article / Blog Post">Article / Blog Post</option>
+                <option value="Executive Business / Banking Report">Business / Banking Report</option>
+                <option value="Project Proposal / Concept Note">Proposal / Concept Note</option>
+                <option value="Official Letter / Circular Notice">Official Letter / Circular</option>
+                <option value="Keynote Speech / Presentation Script">Speech / Presentation</option>
+                <option value="Social Media / Promotional Copy">Social Media / Marketing</option>
+                <option value="Research / Analytical Essay">Research / Essay</option>
+                <option value="Comprehensive Policy / Custom Document">Comprehensive Document</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                {uiLang === 'bn' ? 'শিরোনাম / মূল বিষয় (Title)' : 'Title / Topic'}
+              </label>
+              <input
+                type="text"
+                value={contentTitle}
+                onChange={(e) => setContentTitle(e.target.value)}
+                placeholder={uiLang === 'bn' ? 'যেমন: AI in Banking...' : 'e.g. Digital Banking Transformation'}
+                className="w-full rounded-xl bg-white border border-[#D8D4C8] px-3 py-2 text-xs text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                {uiLang === 'bn' ? 'কাদের জন্য লেখা (Audience)' : 'Target Audience'}
+              </label>
+              <input
+                type="text"
+                value={contentAudience}
+                onChange={(e) => setContentAudience(e.target.value)}
+                placeholder={uiLang === 'bn' ? 'যেমন: ব্যাংক কর্মকর্তা / গ্রাহক' : 'e.g. Executives / Customers'}
+                className="w-full rounded-xl bg-white border border-[#D8D4C8] px-3 py-2 text-xs text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                {uiLang === 'bn' ? 'দৈর্ঘ্য (Length)' : 'Document Length'}
+              </label>
+              <select
+                value={contentLength}
+                onChange={(e) => setContentLength(e.target.value)}
+                className="w-full rounded-xl bg-white border border-[#D8D4C8] px-2.5 py-2 text-xs font-semibold text-slate-900"
+              >
+                <option value="Short (~300 words)">Short (~300 words)</option>
+                <option value="Medium (~600 words)">Medium (~600 words)</option>
+                <option value="Detailed (~1200 words)">Detailed (~1200 words)</option>
+              </select>
+            </div>
+          </div>
+        )}
+
         {/* 20px Keyword / Instruction Textarea */}
         <textarea
           rows={3}
@@ -2434,7 +2513,15 @@ export function ToolsSuiteView({
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
               >
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                <span>{uiLang === 'bn' ? 'ANWAR AI দিয়ে তৈরি করুন' : `Generate with ANWAR AI`}</span>
+                <span>
+                  {activeTool === 'content-writing'
+                    ? uiLang === 'bn'
+                      ? 'ডকুমেন্ট জেনারেট করুন (Generate)'
+                      : 'Generate Document'
+                    : uiLang === 'bn'
+                      ? 'ANWAR AI দিয়ে তৈরি করুন'
+                      : 'Generate with ANWAR AI'}
+                </span>
               </button>
             )}
           </div>
@@ -2759,6 +2846,22 @@ export function ToolsSuiteView({
               >
                 <Download className="w-3.5 h-3.5" />
                 Download .txt
+              </button>
+              <button
+                onClick={() => {
+                  const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${meta.labelEn}</title></head><body style="font-family:Calibri,Arial,sans-serif;line-height:1.6;padding:24px;white-space:pre-wrap;">${generatedText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</body></html>`;
+                  const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `ANWAR_AI_${activeTool}_${Date.now()}.doc`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download .doc
               </button>
               <button
                 onClick={() => window.print()}
