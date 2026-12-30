@@ -1051,7 +1051,7 @@ export function MultimodalVoiceHub({
           ))}
         </div>
 
-        <div className="mt-2.5">
+        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
           <a
             href="https://sites.google.com/view/massbd-payment/payment?authuser=1"
             target="_blank"
@@ -1063,6 +1063,20 @@ export function MultimodalVoiceHub({
             <span style={{ color: '#ffffff' }}>PAYMENT</span>
             <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" style={{ color: '#ffffff' }} />
           </a>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold bg-[#F7F5EF] border border-[#DFDBD0] rounded-xl px-3.5 py-2 text-slate-900">
+            <span className="text-pink-700">PAY TO BKASH: +8801758871568</span>
+            <span className="text-slate-400">•</span>
+            <span className="text-orange-700">NAGAD: +8801854550184</span>
+            <span className="text-slate-400">•</span>
+            <a
+              href="https://wa.me/8801758871568"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-emerald-700 hover:underline font-extrabold"
+            >
+              FOR BANK A/C PLS WHATSAPP: +8801758871568
+            </a>
+          </div>
         </div>
       </div>
         </div>
