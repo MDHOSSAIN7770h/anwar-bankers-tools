@@ -32,6 +32,7 @@ import {
   PlayCircle,
   ExternalLink,
   PenLine,
+  CreditCard,
 } from 'lucide-react';
 import {
   AmlAlert,
@@ -2044,6 +2045,21 @@ export default function App() {
               <span className="truncate">{uiLang === 'bn' ? 'CONTENT WRITING (কনটেন্ট)' : 'CONTENT WRITING'}</span>
             </span>
           </button>
+
+          {/* 6. PAYMENT LINK BUTTON IN LEFT SIDEBAR */}
+          <a
+            href="https://sites.google.com/view/massbd-payment/payment?authuser=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ backgroundColor: '#059669', color: '#ffffff' }}
+            className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl text-[19px] leading-snug font-bold transition border border-emerald-700 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white btn-dark-contrast shadow-xs"
+          >
+            <span className="flex items-center gap-3 truncate" style={{ color: '#ffffff' }}>
+              <CreditCard className="w-5 h-5 shrink-0" style={{ color: '#d1fae5' }} />
+              <span className="truncate" style={{ color: '#ffffff' }}>PAYMENT</span>
+            </span>
+            <ExternalLink className="w-4 h-4 shrink-0" style={{ color: '#ffffff' }} />
+          </a>
         </nav>
 
         {/* Generated Social Media Quick Buttons (if user generated any) */}
@@ -2290,6 +2306,21 @@ export default function App() {
                   <span className="truncate">{uiLang === 'bn' ? 'CONTENT WRITING (কনটেন্ট)' : 'CONTENT WRITING'}</span>
                 </span>
               </button>
+
+              {/* Mobile PAYMENT Link Button */}
+              <a
+                href="https://sites.google.com/view/massbd-payment/payment?authuser=1"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ backgroundColor: '#059669', color: '#ffffff' }}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-[18px] font-bold transition border border-emerald-700 bg-gradient-to-r from-emerald-600 to-teal-600 text-white btn-dark-contrast shadow-xs"
+              >
+                <span className="flex items-center gap-3 truncate" style={{ color: '#ffffff' }}>
+                  <CreditCard className="w-5 h-5 shrink-0" style={{ color: '#d1fae5' }} />
+                  <span className="truncate" style={{ color: '#ffffff' }}>PAYMENT</span>
+                </span>
+                <ExternalLink className="w-4 h-4 shrink-0" style={{ color: '#ffffff' }} />
+              </a>
             </div>
 
             {/* Mobile Drawer Generated Social Media Buttons */}

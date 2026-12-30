@@ -28,6 +28,7 @@ import {
   Brain,
   Globe,
   ExternalLink,
+  CreditCard,
 } from 'lucide-react';
 import {
   VoiceConfig,
@@ -1048,6 +1049,20 @@ export function MultimodalVoiceHub({
               <Send className="w-3.5 h-3.5 shrink-0 opacity-75" />
             </button>
           ))}
+        </div>
+
+        <div className="mt-2.5">
+          <a
+            href="https://sites.google.com/view/massbd-payment/payment?authuser=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ backgroundColor: '#059669', color: '#ffffff' }}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white btn-dark-contrast shadow-sm transition"
+          >
+            <CreditCard className="w-4 h-4 shrink-0" style={{ color: '#d1fae5' }} />
+            <span style={{ color: '#ffffff' }}>PAYMENT</span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" style={{ color: '#ffffff' }} />
+          </a>
         </div>
       </div>
         </div>
