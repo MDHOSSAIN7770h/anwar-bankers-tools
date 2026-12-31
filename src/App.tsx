@@ -162,12 +162,33 @@ const PORTAL_SESSION_KEY = 'anwar_ai_remember_user_v1';
 const PORTAL_COOKIE_KEY = 'anwar_ai_session_v1';
 const ADMIN_PASS_SHA256 = 'f1866337682d4bea4e61bcf33f2a2f3d4acd27c32145778ec1c12ade39188611';
 
+function isSessionExpired365(parsed: { role?: string; regDate?: string; expiresAt?: string }): boolean {
+  if (!parsed || parsed.role === 'admin') return false;
+  const now = new Date();
+  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  if (parsed.expiresAt) {
+    const expMs = Date.parse(String(parsed.expiresAt).slice(0, 10) + 'T00:00:00Z');
+    if (!Number.isNaN(expMs) && todayUtcMs >= expMs) return true;
+  }
+  if (parsed.regDate) {
+    const startMs = Date.parse(String(parsed.regDate).slice(0, 10) + 'T00:00:00Z');
+    if (!Number.isNaN(startMs) && todayUtcMs - startMs >= 365 * 86400000) return true;
+  }
+  return false;
+}
+
 function hasValidPortalLogin(): boolean {
   try {
     const rawLs = localStorage.getItem(PORTAL_SESSION_KEY);
     if (rawLs) {
       const parsed = JSON.parse(rawLs);
-      if (parsed && parsed.role) return true;
+      if (parsed && parsed.role) {
+        if (isSessionExpired365(parsed)) {
+          localStorage.removeItem(PORTAL_SESSION_KEY);
+          return false;
+        }
+        return true;
+      }
     }
   } catch {
     // ignore storage parse error
@@ -176,7 +197,7 @@ function hasValidPortalLogin(): boolean {
     const m = document.cookie.match(new RegExp('(?:^|; )' + PORTAL_COOKIE_KEY + '=([^;]*)'));
     if (m) {
       const parsed = JSON.parse(decodeURIComponent(m[1]));
-      if (parsed && parsed.role) return true;
+      if (parsed && parsed.role && !isSessionExpired365(parsed)) return true;
     }
   } catch {
     // ignore cookie parse error
