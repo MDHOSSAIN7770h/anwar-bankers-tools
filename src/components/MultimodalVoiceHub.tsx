@@ -1064,7 +1064,7 @@ export function MultimodalVoiceHub({
             <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" style={{ color: '#ffffff' }} />
           </a>
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold bg-[#F7F5EF] border border-[#DFDBD0] rounded-xl px-3.5 py-2 text-slate-900">
-            <span className="text-pink-700">PAY TO BKASH: +8801758871568</span>
+            <span className="text-pink-700">PAY TO BKASH: +8801955375501</span>
             <span className="text-slate-400">•</span>
             <span className="text-orange-700">NAGAD: +8801854550184</span>
             <span className="text-slate-400">•</span>
